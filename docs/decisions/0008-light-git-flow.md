@@ -6,11 +6,11 @@ Accepted
 
 ## Date
 
-2026-12-15
+2026-12-17
 
 ## Context
 
-project-init scaffolds a `dev` base branch, a GitHub Project board, labels, branch protection and `scripts/gh-flow.sh`. AnotadorTruco is a small personal app; Loren asked for it to be set up like ImpostorGame, which uses this lighter flow.
+project-init scaffolds a `dev` base branch, a GitHub Project board, labels, branch protection and `scripts/gh-flow.sh`. CuboTimer is a small personal app set up like ImpostorGame and AnotadorTruco, which use this lighter flow.
 
 ## Decision
 
@@ -18,7 +18,7 @@ project-init scaffolds a `dev` base branch, a GitHub Project board, labels, bran
 
 ## Alternatives considered
 
-- Full project-init flow (dev + release PRs + Project): more ceremony than a one-screen score keeper needs.
+- Full project-init flow (dev + release PRs + Project): more ceremony than a one-screen timer needs.
 - Committing straight to main: no CI gate before the deploy.
 
 ## Consequences

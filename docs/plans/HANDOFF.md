@@ -12,7 +12,7 @@ Last updated: 2026-12-17
 
 <!-- One or two sentences: what's built/working right now, and what isn't yet. -->
 
-Freshly scaffolded, nothing built yet.
+First version built on `feat/timer`: timer, scrambles 2x2–7x7, cube cross, stats, settings, offline. Not deployed yet.
 
 ## Active plan
 

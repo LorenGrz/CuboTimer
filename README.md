@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CuboTimer
 
-## Getting Started
+A minimal speedcubing timer: hold half a second, release to start, tap or press any key to stop.
+Scrambles for 2x2 to 7x7, the scrambled cube drawn as an unfolded cross, and WCA averages. Almost no
+text on screen. It opens from the link, installs on the phone and works offline.
 
-First, run the development server:
+Live: https://lorengrz.github.io/CuboTimer/
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## What it does
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Hold space (or the screen): everything else fades, the number and two hands grow red, then green
+  when you can let go. Running, only the number stays; stopping brings the rest back.
+- Random-move scrambles for 2x2 to 7x7 in WCA notation, with the scrambled cube shown as a cross.
+- Single, ao5, ao12 and ao100 (current and best), mean and count, one list per cube; +2, DNF or
+  delete per solve.
+- Optional WCA inspection (15 s, warnings at 8 and 12 s, +2 and DNF), hold time, hidden running
+  time, dark/light/system theme, 2 or 3 decimals, sound and vibration.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js 16 static export, React 19, TypeScript, Tailwind v4, Vitest + Testing Library, pnpm. No
+backend: times and settings live in localStorage.
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+| Command          | Purpose                            |
+| ---------------- | ---------------------------------- |
+| `pnpm dev`       | Run at `localhost:3000/CuboTimer`  |
+| `pnpm test`      | Unit and component tests (Node 22) |
+| `pnpm lint`      | Lint                               |
+| `pnpm typecheck` | Type-check                         |
+| `pnpm build`     | Static export to `out/`            |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Architecture decisions
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Static export on GitHub Pages and a hand-written service worker for offline (ADR 0006, 0009).
+- Pure logic in `lib/`: an NxN cube model, scrambles, WCA stats and the timer as a state machine
+  (ADR 0002, 0011).
+- Dark and quiet, the sticker colours as the only colour, focus mode in plain CSS (ADR 0010).
 
-## Deploy on Vercel
+## Lessons learned
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- One sticker model for every size: each sticker has a 3D position and normal, and a move rotates
+  the stickers of its layers. Drawing the cross is a projection of that.
+- A timer is easier to trust as a pure `step(phase, event)` with injected times: every rule
+  (early release, inspection penalties, the stopping key's release) is a unit test.
+- Key and pointer events can beat a re-render: keep the phase in a ref as well as in state.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Next steps
+
+- Random-state scrambles for 2x2 and 3x3 if they need to be WCA-grade.
+- Show the theme before the app loads to avoid a dark frame in the light theme.
