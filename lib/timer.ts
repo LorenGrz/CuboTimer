@@ -23,6 +23,16 @@ export type Event = {
 
 export const IDLE: Phase = { k: "idle" };
 
+/** A key or a finger is down on the pad (not counting a running solve): what losing focus lets go. */
+export function pressed(phase: Phase): boolean {
+  return (
+    phase.k === "armed" ||
+    phase.k === "hold" ||
+    phase.k === "ready" ||
+    phase.k === "done"
+  );
+}
+
 /** WCA inspection: 15 s free, +2 until 17 s, DNF after. */
 export function inspectionPenalty(elapsed: number): Penalty {
   if (elapsed <= 15_000) return "none";

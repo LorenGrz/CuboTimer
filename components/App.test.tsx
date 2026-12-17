@@ -335,6 +335,33 @@ describe("App", () => {
     expect(stored().solves?.["3"] ?? []).toHaveLength(0);
   });
 
+  it("should not start an inspection when the window loses focus with the first press down", () => {
+    seed({ settings: { inspection: true } });
+    render(<App />);
+    space("keyDown");
+    expect(phase()).toBe("armed");
+    act(() => {
+      fireEvent.blur(window);
+    });
+    space("keyUp");
+    expect(phase()).toBe("idle");
+  });
+
+  it("should keep the solve and go back to rest when the window loses focus with the stopping key down", async () => {
+    render(<App />);
+    space("keyDown");
+    await wait(500);
+    space("keyUp");
+    await wait(3000);
+    space("keyDown");
+    expect(phase()).toBe("done");
+    act(() => {
+      fireEvent.blur(window);
+    });
+    expect(phase()).toBe("idle");
+    expect(stored().solves?.["3"]?.[0]).toMatchObject({ ms: 3000 });
+  });
+
   it("should keep the inspection and a running solve when the window loses focus", async () => {
     seed({ settings: { inspection: true } });
     render(<App />);

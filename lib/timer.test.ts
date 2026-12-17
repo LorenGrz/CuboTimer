@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IDLE, step, type Config, type Phase } from "./timer";
+import { IDLE, pressed, step, type Config, type Phase } from "./timer";
 
 const plain: Config = { hold: 500, inspection: false };
 const inspecting: Config = { hold: 500, inspection: true };
@@ -101,6 +101,26 @@ describe("timer with inspection", () => {
       ["release", 3_200],
     ]);
     expect(phase).toEqual({ k: "inspect", start: 100 });
+  });
+});
+
+describe("pressed", () => {
+  it("should be true only while the pad is held and no solve is running", () => {
+    const phases: Phase[] = [
+      IDLE,
+      { k: "armed" },
+      { k: "inspect", start: 0 },
+      { k: "hold", since: 0, inspect: null },
+      { k: "ready", inspect: 0 },
+      { k: "run", start: 0, penalty: "none" },
+      { k: "done" },
+    ];
+    expect(phases.filter(pressed).map((p) => p.k)).toEqual([
+      "armed",
+      "hold",
+      "ready",
+      "done",
+    ]);
   });
 });
 

@@ -18,7 +18,7 @@ import {
   type Settings as S,
   type Size,
 } from "@/lib/storage";
-import { IDLE, step, type Event, type Phase } from "@/lib/timer";
+import { IDLE, pressed, step, type Event, type Phase } from "@/lib/timer";
 import { keepAwake } from "@/lib/wake";
 import { Clock } from "./Clock";
 import { Hands } from "./Hands";
@@ -165,9 +165,7 @@ export function App() {
   // Alt-tab with the key down never brings its keyup: let go of a held pad, but keep a running solve
   // and an inspection going.
   const onBlur = useEffectEvent(() => {
-    const k = phaseRef.current.k;
-    if (k === "armed" || k === "hold" || k === "ready" || k === "done")
-      dispatch("cancel");
+    if (pressed(phaseRef.current)) dispatch("cancel");
   });
 
   // Outside systems: the keyboard and window focus, the offline worker, the page theme and the
