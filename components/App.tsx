@@ -162,15 +162,27 @@ export function App() {
     dispatch(down ? "press" : "release");
   });
 
-  // Outside systems: the keyboard, the offline worker, the page theme and the screen wake lock.
+  // Alt-tab with the key down never brings its keyup: let go of a held pad, but keep a running solve
+  // and an inspection going.
+  const onBlur = useEffectEvent(() => {
+    const k = phaseRef.current.k;
+    if (k === "armed" || k === "hold" || k === "ready" || k === "done")
+      dispatch("cancel");
+  });
+
+  // Outside systems: the keyboard and window focus, the offline worker, the page theme and the
+  // screen wake lock.
   useEffect(() => {
     const down = (e: KeyboardEvent) => onKey(e, true);
     const up = (e: KeyboardEvent) => onKey(e, false);
+    const blur = () => onBlur();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
     };
   }, []);
   useEffect(() => {

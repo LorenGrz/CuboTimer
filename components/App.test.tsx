@@ -323,6 +323,41 @@ describe("App", () => {
     expect(phase()).toBe("idle");
   });
 
+  it("should let go of a held space when the window loses focus", async () => {
+    render(<App />);
+    space("keyDown");
+    await wait(600);
+    expect(phase()).toBe("ready");
+    act(() => {
+      fireEvent.blur(window);
+    });
+    expect(phase()).toBe("idle");
+    expect(stored().solves?.["3"] ?? []).toHaveLength(0);
+  });
+
+  it("should keep the inspection and a running solve when the window loses focus", async () => {
+    seed({ settings: { inspection: true } });
+    render(<App />);
+    space("keyDown");
+    space("keyUp");
+    space("keyDown");
+    act(() => {
+      fireEvent.blur(window);
+    });
+    expect(phase()).toBe("inspect");
+    act(() => {
+      fireEvent.blur(window);
+    });
+    expect(phase()).toBe("inspect");
+    space("keyDown");
+    await wait(500);
+    space("keyUp");
+    act(() => {
+      fireEvent.blur(window);
+    });
+    expect(phase()).toBe("run");
+  });
+
   it("should keep a running solve when a touch is cancelled", async () => {
     render(<App />);
     space("keyDown");

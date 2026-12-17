@@ -23,7 +23,9 @@ worker makes it work offline after the first visit (ADR 0009).
 
 - Timing: space or a tap on the screen → `step(phase, press)` → `hold`; a timeout sends `tick`
   after the hold time → `ready`; release → `run`; any key or tap → `done` with the solve, which
-  `App` stores with its scramble before drawing a new one; the release → `idle`.
+  `App` stores with its scramble before drawing a new one; the release → `idle`. Losing window
+  focus (alt-tab with the key down, so its keyup never arrives) sends `cancel` before `run` and in
+  `done`, never during `run` or the inspection.
 - Inspection (off by default): the first press and release start a 15 s count; the hold works as
   above; the penalty comes from the time between the start of inspection and the release.
 - Focus mode: `data-phase` on `App`'s root; `app/globals.css` fades `.chrome` and the hands, and
