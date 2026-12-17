@@ -26,8 +26,12 @@ number while it runs, and everything back on stop, all animated.
 - Focus mode in CSS only: `data-phase` on the root; `.chrome` fades and blurs out, `.clock` and
   `.hands` scale up; while running the hands leave. Reduced motion turns transitions off.
 - Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
-  in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small under
-  it. On desktop the stats table and the list sit in a left column.
+  in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small in the
+  bottom right corner of the screen. On desktop the stats table and the list sit in a left column,
+  mirrored by an empty column of the same width, so the whole middle column (and the number) stays
+  centred on the screen; the clock is capped by that column's width (`cqi`) so a long time does not
+  push it off centre, and the scramble is a step smaller at `lg`, where that column is narrowest.
+  The hands are 44px at rest (28px on screens under 700px tall).
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
   AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
   in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no
