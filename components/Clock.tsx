@@ -44,15 +44,16 @@ export function Clock({
 
   if (phase.k === "run" && !showRunning)
     return (
-      <div className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,17vw,10rem)] leading-none">
+      <div className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,28cqi),10rem)] leading-none">
         <span className="pulse block size-[0.22em] rounded-full bg-texto" />
       </div>
     );
 
   return (
     <p
-      // Minutes or three decimals: smaller, so the grown number still fits a phone.
-      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,11vw,8rem)]" : "text-[clamp(4rem,17vw,10rem)]"}`}
+      // Minutes or three decimals: smaller, so the grown number still fits a phone. cqi: the middle
+      // column (App's main), so the widest time also fits between the stats and the empty column.
+      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,18cqi),8rem)]" : "text-[clamp(4rem,min(17vw,28cqi),10rem)]"}`}
       aria-live={phase.k === "idle" ? "polite" : "off"}
     >
       {text}
