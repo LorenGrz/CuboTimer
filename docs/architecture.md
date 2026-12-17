@@ -26,8 +26,9 @@ worker makes it work offline after the first visit (ADR 0009).
   `App` stores with its scramble before drawing a new one; the release → `idle`.
 - Inspection (off by default): the first press and release start a 15 s count; the hold works as
   above; the penalty comes from the time between the start of inspection and the release.
-- Focus mode: `data-phase` on `App`'s root; `app/globals.css` fades `.chrome` and grows `.clock`
-  and `.hands`.
+- Focus mode: `data-phase` on `App`'s root; `app/globals.css` fades `.chrome` and the hands, and
+  moves `.clock` to the middle of the screen at 85% of its width with the `--focus-x/y/k` that
+  `Clock` measures.
 - Cube picture: `apply(solved(n), scramble)` rotates the stickers of each move's layers; `Net`
   draws the six faces as a cross.
 
