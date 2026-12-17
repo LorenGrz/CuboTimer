@@ -2,6 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { effective, format, type Solve } from "@/lib/stats";
 import type { Phase } from "@/lib/timer";
 
+// The number's size. cqi: the middle column (App's main), so the widest time fits between the side
+// columns (with some air at xl and up); dvh and the bigger rem cap only on desktop.
+const BIG =
+  "text-[clamp(4rem,min(17vw,28cqi),10rem)] lg:text-[clamp(4rem,min(17vw,28cqi,30dvh),20rem)] xl:text-[clamp(4rem,min(17vw,26cqi,30dvh),20rem)]";
+const SMALL =
+  "text-[clamp(3rem,min(11vw,18cqi),8rem)] lg:text-[clamp(3rem,min(11vw,18cqi,20dvh),16rem)] xl:text-[clamp(3rem,min(11vw,17cqi,20dvh),16rem)]";
+
 /** The big number: the last result at rest, the inspection countdown, or the running time. */
 export function Clock({
   phase,
@@ -85,7 +92,7 @@ export function Clock({
       <p
         ref={ref}
         data-focus={focus || undefined}
-        className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,26cqi,30dvh),20rem)] leading-none"
+        className={`clock grid h-[1em] place-items-center font-mono leading-none ${BIG}`}
       >
         <span className="pulse block size-[0.22em] rounded-full bg-texto" />
       </p>
@@ -95,9 +102,8 @@ export function Clock({
     <p
       ref={ref}
       data-focus={focus || undefined}
-      // Minutes or three decimals: smaller, so the grown number still fits a phone. cqi: the middle
-      // column (App's main), so the widest time also fits between the stats and the empty column.
-      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,17cqi,20dvh),16rem)]" : "text-[clamp(4rem,min(17vw,26cqi,30dvh),20rem)]"}`}
+      // Minutes or three decimals: smaller, so the grown number still fits a phone.
+      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? SMALL : BIG}`}
       aria-live={phase.k === "idle" ? "polite" : "off"}
     >
       {text}

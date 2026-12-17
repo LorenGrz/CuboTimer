@@ -33,13 +33,14 @@ number while it runs, and everything back on stop, all animated.
 - Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
   in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small in the
   bottom right corner of the screen. On desktop (from 1024px) two side tracks of the same `--side`
-  width (14rem to 21rem, growing with the screen; the app up to 1800px wide) keep the number in the
-  middle of the screen: the stats table and the list on the left, top-aligned; the cross on the
-  right, level with the number (lifted by half of the hands and chips under it). The clock is capped
-  by the middle column's width (26cqi, so a long time keeps some air from the cross) and by 30% of
-  the screen height, up to 20rem; the scramble is a step smaller at `lg`, where the middle is
-  narrowest, and a step bigger at `2xl`. The hands are 56px at rest, 64px at `xl`, 80px at `2xl`
-  (28px on phones under 700px tall). The stats keep their size so the list of times fits.
+  width (14rem to 21rem, 20vw, so the cross is at least its old 256px from 1280px; the app up to
+  1800px, `max-w-app`) keep the number in the middle of the screen: the stats table and the list on
+  the left, top-aligned, at their usual size so the times fit; the cross on the right, level with the
+  number (lifted by half of `--hands` plus the gaps and chips under it). The clock is capped by the
+  middle column's width (28cqi, 26cqi from `xl` for some air from the cross) and, on desktop only,
+  by 30% of the screen height up to 20rem; phones keep their old size. The scramble is a step
+  smaller at `lg`, where the middle is narrowest, and a step bigger at `2xl`. `--hands` is 56px,
+  64px at `xl`, 80px at `2xl`, and 28px on phones under 700px tall.
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
   AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
   in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no

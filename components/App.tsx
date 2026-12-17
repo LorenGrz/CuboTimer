@@ -31,7 +31,7 @@ import { arrowKeys, IconButton, Sheet } from "./ui";
 type Panel = "none" | "times" | "settings" | "notation";
 
 // The scramble gets smaller as the cube grows, so 100 moves still fit; smaller again at lg, where
-// the stats and the empty column beside them leave the narrowest middle.
+// the stats and the cube columns beside it leave the narrowest middle.
 const SCRAMBLE_SIZE: Record<Size, string> = {
   2: "text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl",
   3: "text-xl lg:text-2xl xl:text-3xl 2xl:text-4xl",
@@ -215,7 +215,7 @@ export function App() {
     >
       {/* Desktop: the stats on the left and the cube on the right, in two tracks of the same --side width,
           keep the clock in the middle of the screen. */}
-      <div className="mx-auto flex h-full max-w-[1800px] gap-6 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--side:clamp(14rem,16vw,21rem)] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 xl:gap-10">
+      <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 xl:[--gap:2.5rem] xl:[--hands:4rem] 2xl:[--hands:5rem]">
         <aside
           data-no-pad
           className="chrome hidden flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"
@@ -284,11 +284,11 @@ export function App() {
           </section>
 
           <div className="relative grid flex-1 place-items-center">
-            {/* Desktop: the cube sits in the right track (one gap past main), level with the number: half of
-                what sits under it (hands h-14/16/20, two gap-5, the h-9 chips) above the middle. */}
+            {/* Desktop: the cube sits in the right track (one --gap past main), level with the number:
+                lifted by half of what sits under it (--hands, two gap-5 and the h-9 chips: 4.75rem). */}
             <Net
               net={net}
-              className="chrome absolute left-full ml-6 hidden w-(--side) -translate-y-1/2 lg:top-[calc(50%-4.125rem)] lg:block xl:top-[calc(50%-4.375rem)] xl:ml-10 2xl:top-[calc(50%-4.875rem)]"
+              className="chrome absolute top-[calc(50%-(var(--hands)+4.75rem)/2)] left-full ml-(--gap) hidden w-(--side) -translate-y-1/2 lg:block"
             />
             <div className="flex flex-col items-center gap-5">
               <Clock
