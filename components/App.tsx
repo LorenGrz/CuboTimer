@@ -225,7 +225,7 @@ export function App() {
     >
       {/* Desktop: the stats on the left and the cube on the right, in two tracks of the same --side width,
           keep the clock in the middle of the screen. */}
-      <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--stack:1.25rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 lg:[--hands:clamp(3.5rem,23dvh-3.75rem,7rem)] lg:[--stack:clamp(1.25rem,5dvh-1rem,2rem)] xl:[--gap:2.5rem] xl:[--hands:clamp(3.5rem,23dvh-3.75rem,8rem)] 2xl:[--hands:clamp(3.5rem,23dvh-3.75rem,10rem)]">
+      <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--stack:1.25rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 lg:[--hands-max:7rem] lg:[--hands:clamp(3.5rem,25dvh-4.5rem,var(--hands-max))] lg:[--stack:clamp(1.25rem,5dvh-1rem,2rem)] xl:[--gap:2.5rem] xl:[--hands-max:8rem] 2xl:[--hands-max:10rem]">
         <aside
           data-no-pad
           className="chrome hidden flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"

@@ -41,7 +41,7 @@ number while it runs, and everything back on stop, all animated.
   by 30% of the screen height up to 20rem; phones keep their old size. The scramble is a step
   smaller at `lg`, where the middle is narrowest, and a step bigger at `2xl`. `--hands` is 56px on
   phones (28px under 700px tall); on desktop it is twice that to fill the space under the number
-  (112px, 128px at `xl`, 160px at `2xl`), giving way to the height first (23dvh − 3.75rem, never under
+  (112px, 128px at `xl`, 160px at `2xl`), giving way to the height first (25dvh − 4.5rem, so 160px from about 930px tall, never under
   56px) so a 7x7 still fits a short laptop without shrinking the number. The gap above and below the
   hands (`--stack`) grows with the height the same way, from 20px to 32px.
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
