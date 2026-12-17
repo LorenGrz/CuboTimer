@@ -30,14 +30,15 @@ import { arrowKeys, IconButton, Sheet } from "./ui";
 
 type Panel = "none" | "times" | "settings" | "notation";
 
-// The scramble gets smaller as the cube grows, so 100 moves still fit.
+// The scramble gets smaller as the cube grows, so 100 moves still fit; one step smaller at lg, where
+// the stats and the empty column beside them leave the narrowest middle.
 const SCRAMBLE_SIZE: Record<Size, string> = {
-  2: "text-2xl lg:text-4xl",
-  3: "text-xl lg:text-3xl",
-  4: "text-base lg:text-xl",
-  5: "text-sm lg:text-lg",
-  6: "text-xs lg:text-lg",
-  7: "text-xs lg:text-base",
+  2: "text-2xl lg:text-3xl xl:text-4xl",
+  3: "text-xl lg:text-2xl xl:text-3xl",
+  4: "text-base lg:text-lg xl:text-xl",
+  5: "text-sm lg:text-base xl:text-lg",
+  6: "text-xs lg:text-sm xl:text-lg",
+  7: "text-xs xl:text-base",
 };
 
 export function App() {
@@ -211,10 +212,11 @@ export function App() {
       onContextMenu={(e) => e.preventDefault()}
       className="h-dvh touch-none overflow-hidden select-none [-webkit-touch-callout:none]"
     >
-      <div className="mx-auto flex h-full max-w-6xl gap-10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-8">
+      {/* Desktop: an empty third column as wide as the stats keeps the clock in the middle of the screen. */}
+      <div className="mx-auto flex h-full max-w-7xl gap-6 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[14rem_minmax(0,1fr)_14rem] lg:grid-rows-1 lg:px-8 xl:gap-10">
         <aside
           data-no-pad
-          className="chrome hidden w-72 shrink-0 flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"
+          className="chrome hidden flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"
         >
           <StatsTable solves={solves} decimals={settings.decimals} />
           {list}
