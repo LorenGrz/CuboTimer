@@ -19,11 +19,7 @@ function Hand({ flip = false }: { flip?: boolean }) {
  * App also lifts the desktop cube by half of it). */
 export function Hands() {
   return (
-    <svg
-      viewBox="0 0 108 48"
-      className="hands h-[var(--hands,3.5rem)] w-auto"
-      aria-hidden
-    >
+    <svg viewBox="0 0 108 48" className="hands h-(--hands) w-auto" aria-hidden>
       {/* Palms down, so the left hand has its thumb on the right. */}
       <Hand flip />
       <g transform="translate(60 0)">
