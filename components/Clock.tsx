@@ -43,7 +43,8 @@ export function Clock({
   }
 
   const ref = useRef<HTMLParagraphElement>(null);
-  // Timing (inspection, hold, run): big and centred. Arming the inspection and stopping are not.
+  // Timing (inspection, hold, run): big and centred (data-focus, read by globals.css). Arming the
+  // inspection and stopping are not.
   const focus =
     phase.k === "inspect" ||
     phase.k === "hold" ||
@@ -83,6 +84,7 @@ export function Clock({
     return (
       <p
         ref={ref}
+        data-focus={focus || undefined}
         className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,28cqi),10rem)] leading-none"
       >
         <span className="pulse block size-[0.22em] rounded-full bg-texto" />
@@ -92,6 +94,7 @@ export function Clock({
   return (
     <p
       ref={ref}
+      data-focus={focus || undefined}
       // Minutes or three decimals: smaller, so the grown number still fits a phone. cqi: the middle
       // column (App's main), so the widest time also fits between the stats and the empty column.
       className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,18cqi),8rem)]" : "text-[clamp(4rem,min(17vw,28cqi),10rem)]"}`}
