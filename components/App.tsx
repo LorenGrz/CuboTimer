@@ -31,14 +31,14 @@ import { arrowKeys, IconButton, Sheet } from "./ui";
 type Panel = "none" | "times" | "settings" | "notation";
 
 // The scramble gets smaller as the cube grows, so 100 moves still fit; smaller again at lg, where
-// the stats and the empty column beside them leave the narrowest middle.
+// the stats and the cube columns beside it leave the narrowest middle.
 const SCRAMBLE_SIZE: Record<Size, string> = {
-  2: "text-2xl lg:text-3xl xl:text-4xl",
-  3: "text-xl lg:text-2xl xl:text-3xl",
-  4: "text-base lg:text-lg xl:text-xl",
-  5: "text-sm lg:text-base xl:text-lg",
-  6: "text-xs lg:text-sm xl:text-lg",
-  7: "text-xs xl:text-base",
+  2: "text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl",
+  3: "text-xl lg:text-2xl xl:text-3xl 2xl:text-4xl",
+  4: "text-base lg:text-lg xl:text-xl 2xl:text-2xl",
+  5: "text-sm lg:text-base xl:text-lg 2xl:text-xl",
+  6: "text-xs lg:text-sm xl:text-lg 2xl:text-xl",
+  7: "text-xs xl:text-base 2xl:text-lg",
 };
 
 export function App() {
@@ -186,6 +186,7 @@ export function App() {
     setPanel((cur) => (cur === p ? "none" : cur));
 
   const last = solves.at(-1);
+  const net = apply(solved(cube), scr);
   const list = (
     <TimesList
       key={cube}
@@ -212,9 +213,9 @@ export function App() {
       onContextMenu={(e) => e.preventDefault()}
       className="relative h-dvh touch-none overflow-hidden select-none [-webkit-touch-callout:none]"
     >
-      {/* Desktop: an empty third column as wide as the stats keeps the clock in the middle of the screen;
-          both side tracks must stay equal. */}
-      <div className="mx-auto flex h-full max-w-7xl gap-6 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[14rem_minmax(0,1fr)_14rem] lg:grid-rows-1 lg:px-8 xl:gap-10">
+      {/* Desktop: the stats on the left and the cube on the right, in two tracks of the same --side width,
+          keep the clock in the middle of the screen. */}
+      <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 xl:[--gap:2.5rem] xl:[--hands:4rem] 2xl:[--hands:5rem]">
         <aside
           data-no-pad
           className="chrome hidden flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"
@@ -235,7 +236,7 @@ export function App() {
             <div
               role="radiogroup"
               aria-label="Cubo"
-              className="flex font-mono text-xs"
+              className="flex font-mono text-xs xl:text-sm"
             >
               {SIZES.map((size, i) => (
                 <button
@@ -265,7 +266,7 @@ export function App() {
             </IconButton>
           </header>
 
-          <section className="chrome chrome-up mx-auto mt-6 max-w-3xl lg:mt-10">
+          <section className="chrome chrome-up mx-auto mt-6 max-w-3xl lg:mt-10 2xl:max-w-4xl">
             {/* Tapping the scramble draws another one. */}
             <button
               type="button"
@@ -283,6 +284,12 @@ export function App() {
           </section>
 
           <div className="relative grid flex-1 place-items-center">
+            {/* Desktop: the cube sits in the right track (one --gap past main), level with the number:
+                lifted by half of what sits under it (--hands, two gap-5 and the h-9 chips: 4.75rem). */}
+            <Net
+              net={net}
+              className="chrome absolute top-[calc(50%-(var(--hands)+4.75rem)/2)] left-full ml-(--gap) hidden w-(--side) -translate-y-1/2 lg:block"
+            />
             <div className="flex flex-col items-center gap-5">
               <Clock
                 phase={phase}
@@ -303,18 +310,13 @@ export function App() {
             </div>
           </div>
 
-          <footer className="chrome chrome-down flex shrink-0 items-end justify-between gap-4">
-            <Net
-              net={apply(solved(cube), scr)}
-              className="w-40 sm:w-48 lg:mx-auto lg:w-64"
+          <footer className="chrome chrome-down flex shrink-0 items-end justify-between gap-4 lg:hidden">
+            <Net net={net} className="w-40 sm:w-48" />
+            <StatsSummary
+              solves={solves}
+              decimals={settings.decimals}
+              onOpen={() => setPanel("times")}
             />
-            <div className="lg:hidden">
-              <StatsSummary
-                solves={solves}
-                decimals={settings.decimals}
-                onOpen={() => setPanel("times")}
-              />
-            </div>
           </footer>
           {/* Bottom right of the screen: last line on a phone, the screen corner on desktop (its bottom matches
           the container's bottom padding). */}

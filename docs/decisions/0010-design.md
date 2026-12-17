@@ -25,18 +25,22 @@ number while it runs, and everything back on stop, all animated.
   under the number say "press here" at rest and fade out when pressed; the number turns red while
   held and green when the hold time is reached.
 - Focus mode in CSS with one measurement: `data-phase` on the root; `.chrome` fades and blurs out
-  and, while timing (inspection, hold, run), the number flies to the middle of the screen and grows to 85% of its width (55%
+  and, while timing (inspection, hold, run), the number flies to the middle of the screen and grows to 75% of its width (55%
   of its height at most). `Clock` measures where the number sits at rest and sets `--focus-x`,
   `--focus-y` and `--focus-k` on the number (again when the number of characters changes, so 10.00
   still fits); stopping takes it back at once with the same transition. Reduced motion turns transitions
   off.
 - Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
   in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small in the
-  bottom right corner of the screen. On desktop the stats table and the list sit in a left column,
-  mirrored by an empty column of the same width, so the whole middle column (and the number) stays
-  centred on the screen; the clock is capped by that column's width (`cqi`) so a long time does not
-  push it off centre, and the scramble is a step smaller at `lg`, where that column is narrowest.
-  The hands are 44px at rest (28px on phones under 700px tall).
+  bottom right corner of the screen. On desktop (from 1024px) two side tracks of the same `--side`
+  width (14rem to 21rem, 20vw, so the cross is at least its old 256px from 1280px; the app up to
+  1800px, `max-w-app`) keep the number in the middle of the screen: the stats table and the list on
+  the left, top-aligned, at their usual size so the times fit; the cross on the right, level with the
+  number (lifted by half of `--hands` plus the gaps and chips under it). The clock is capped by the
+  middle column's width (28cqi, 26cqi from `xl` for some air from the cross; minutes or three decimals 23, 20 or 17cqi by length) and, on desktop only,
+  by 30% of the screen height up to 20rem; phones keep their old size. The scramble is a step
+  smaller at `lg`, where the middle is narrowest, and a step bigger at `2xl`. `--hands` is 56px,
+  64px at `xl`, 80px at `2xl`, and 28px on phones under 700px tall.
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
   AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
   in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no

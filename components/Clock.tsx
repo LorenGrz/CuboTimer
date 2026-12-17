@@ -2,6 +2,23 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { effective, format, type Solve } from "@/lib/stats";
 import type { Phase } from "@/lib/timer";
 
+// The number's size. cqi: the middle column (App's main), so the widest time fits between the side
+// columns (with some air at xl and up); dvh and the bigger rem cap only on desktop.
+const BIG =
+  "text-[clamp(4rem,min(17vw,28cqi),10rem)] lg:text-[clamp(4rem,min(17vw,28cqi,30dvh),20rem)] xl:text-[clamp(4rem,min(17vw,26cqi,30dvh),20rem)]";
+// Minutes or three decimals: one size on phones, and on desktop as wide as each length allows, so a
+// longer time fills the narrower middle as before, with the grid gap as air.
+const LONG = "text-[clamp(3rem,min(11vw,18cqi),8rem)]";
+const LONG_6 = `${LONG} lg:text-[clamp(3rem,min(23cqi,30dvh),20rem)]`;
+const LONG_7 = `${LONG} lg:text-[clamp(3rem,min(20cqi,30dvh),20rem)]`;
+const LONG_8 = `${LONG} lg:text-[clamp(3rem,min(17cqi,30dvh),20rem)]`;
+
+function size(chars: number) {
+  if (chars <= 5) return BIG;
+  if (chars === 6) return LONG_6;
+  return chars === 7 ? LONG_7 : LONG_8;
+}
+
 /** The big number: the last result at rest, the inspection countdown, or the running time. */
 export function Clock({
   phase,
@@ -53,7 +70,7 @@ export function Clock({
   const hidden = phase.k === "run" && !showRunning;
   const chars = hidden ? 0 : text.length;
   // Outside system: the layout box and the viewport. While timing the number flies to the middle of the
-  // screen and grows to 85% of its width (55% of its height at most), measured again when the number of
+  // screen and grows to 75% of its width (55% of its height at most), measured again when the number of
   // characters changes; globals.css reads the variables. The hidden-time dot keeps the last values.
   // shortcut: a resize mid-solve keeps the old values, fine until someone resizes while timing.
   useLayoutEffect(() => {
@@ -76,7 +93,7 @@ export function Clock({
     el.style.setProperty("--focus-y", `${innerHeight / 2 - y - h / 2}px`);
     el.style.setProperty(
       "--focus-k",
-      String(Math.min((0.85 * innerWidth) / w, (0.55 * innerHeight) / h)),
+      String(Math.min((0.75 * innerWidth) / w, (0.55 * innerHeight) / h)),
     );
   }, [focus, chars]);
 
@@ -85,7 +102,7 @@ export function Clock({
       <p
         ref={ref}
         data-focus={focus || undefined}
-        className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,28cqi),10rem)] leading-none"
+        className={`clock grid h-[1em] place-items-center font-mono leading-none ${BIG}`}
       >
         <span className="pulse block size-[0.22em] rounded-full bg-texto" />
       </p>
@@ -95,9 +112,7 @@ export function Clock({
     <p
       ref={ref}
       data-focus={focus || undefined}
-      // Minutes or three decimals: smaller, so the grown number still fits a phone. cqi: the middle
-      // column (App's main), so the widest time also fits between the stats and the empty column.
-      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,18cqi),8rem)]" : "text-[clamp(4rem,min(17vw,28cqi),10rem)]"}`}
+      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${size(text.length)}`}
       aria-live={phase.k === "idle" ? "polite" : "off"}
     >
       {text}
