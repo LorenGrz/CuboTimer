@@ -15,8 +15,8 @@ function Hand({ flip = false }: { flip?: boolean }) {
 }
 
 /** Two hands on the pad, like a stackmat. Their colour comes from the phase (globals.css), their height
- * from --hands, set by App per screen (smaller on short phones, where a 7x7 scramble fills the height;
- * App also lifts the desktop cube by half of it). */
+ * from --hands, set by App per screen: twice as big on desktop, smaller on short screens, where a 7x7
+ * scramble fills the height. App also lifts the desktop cube by half of it. */
 export function Hands() {
   return (
     <svg viewBox="0 0 108 48" className="hands h-(--hands) w-auto" aria-hidden>
