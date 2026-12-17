@@ -30,7 +30,7 @@ import { arrowKeys, IconButton, Sheet } from "./ui";
 
 type Panel = "none" | "times" | "settings" | "notation";
 
-// The scramble gets smaller as the cube grows, so 100 moves still fit; one step smaller at lg, where
+// The scramble gets smaller as the cube grows, so 100 moves still fit; smaller again at lg, where
 // the stats and the empty column beside them leave the narrowest middle.
 const SCRAMBLE_SIZE: Record<Size, string> = {
   2: "text-2xl lg:text-3xl xl:text-4xl",
