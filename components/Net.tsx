@@ -16,9 +16,11 @@ const GAP = 2;
 /** The scrambled cube unfolded in a cross, WCA colours, one SVG. */
 export function Net({
   net,
+  label = "Caras del cubo mezclado",
   className = "",
 }: {
   net: NetT;
+  label?: string;
   className?: string;
 }) {
   const n = net.U.length;
@@ -28,7 +30,7 @@ export function Net({
       viewBox={`0 0 ${4 * FACE + 3 * GAP} ${3 * FACE + 2 * GAP}`}
       className={className}
       role="img"
-      aria-label="Caras del cubo mezclado"
+      aria-label={label}
     >
       {(Object.keys(SPOT) as Face[]).map((face) => {
         const [fx, fy] = SPOT[face];
@@ -44,6 +46,9 @@ export function Net({
               height={cell - 0.7}
               rx={cell * 0.18}
               fill={`var(--c-${color})`}
+              // Outlined so white reads on the light theme; on dark the line is the background.
+              stroke="var(--sticker-line)"
+              strokeWidth={0.5}
             />
           )),
         );

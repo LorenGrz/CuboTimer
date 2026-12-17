@@ -26,7 +26,7 @@ describe("timer without inspection", () => {
     expect(phase).toEqual(IDLE);
   });
 
-  it("should turn ready once held for the hold time", () => {
+  it("should turn ready when held for the hold time", () => {
     const { phase } = run(plain, [
       ["press", 0],
       ["tick", 500],
@@ -34,7 +34,7 @@ describe("timer without inspection", () => {
     expect(phase.k).toBe("ready");
   });
 
-  it("should time from release to the next press", () => {
+  it("should time from release to the next press when it was ready", () => {
     const { phase, done } = run(plain, [
       ["press", 0],
       ["tick", 500],
@@ -105,7 +105,7 @@ describe("timer with inspection", () => {
 });
 
 describe("cancel", () => {
-  it("should go back to idle from any phase without a solve", () => {
+  it("should go back to idle without a solve when cancelled", () => {
     const out = step(
       { k: "run", start: 0, penalty: "none" },
       { type: "cancel", t: 1 },

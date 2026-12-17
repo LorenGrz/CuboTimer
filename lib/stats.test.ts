@@ -32,7 +32,7 @@ describe("average", () => {
     expect(average(times, 5)).toBe(30_000);
   });
 
-  it("should take only the last k solves", () => {
+  it("should take only the last k solves when there are more", () => {
     const times = [99, 10, 20, 30, 40, 50].map((t) => s(t * 1000));
     expect(average(times, 5)).toBe(30_000);
   });
@@ -59,25 +59,25 @@ describe("average", () => {
 });
 
 describe("bestAverage", () => {
-  it("should find the lowest window", () => {
+  it("should find the lowest window when several averages exist", () => {
     const times = [50, 50, 50, 50, 50, 10, 10, 10, 50].map((t) => s(t * 1000));
     expect(bestAverage(times, 5)).toBe(23_333);
   });
 });
 
 describe("mean", () => {
-  it("should skip DNFs", () => {
+  it("should leave DNFs out when it takes the mean", () => {
     expect(mean([s(10_000), s(20_000), s(1, "dnf")])).toBe(15_000);
   });
 
-  it("should be null when nothing counts", () => {
+  it("should be null when no solve counts", () => {
     expect(mean([])).toBeNull();
     expect(mean([s(1, "dnf")])).toBeNull();
   });
 });
 
 describe("summary", () => {
-  it("should give current and best per row", () => {
+  it("should give current and best per row when there are solves", () => {
     const rows = summary([s(12_000), s(10_000)]);
     expect(rows.find((r) => r.label === "single")).toEqual({
       label: "single",
@@ -93,7 +93,7 @@ describe("summary", () => {
 });
 
 describe("format", () => {
-  it("should show seconds with the chosen decimals", () => {
+  it("should show seconds with the chosen decimals when under a minute", () => {
     expect(format(9_876, 2)).toBe("9.87");
     expect(format(9_876, 3)).toBe("9.876");
   });

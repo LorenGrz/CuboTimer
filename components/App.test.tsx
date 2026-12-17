@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -19,6 +20,22 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.open = false;
   this.dispatchEvent(new Event("close"));
 };
+
+// jsdom has no pointer events or pointer capture either.
+class FakePointerEvent extends MouseEvent {
+  pointerId: number;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 0;
+  }
+}
+window.PointerEvent = FakePointerEvent as unknown as typeof PointerEvent;
+Element.prototype.setPointerCapture = () => {};
+
+const seed = (saved: object) =>
+  localStorage.setItem("cubotimer:v1", JSON.stringify(saved));
+const root = () => document.querySelector<HTMLElement>("[data-phase]")!;
+const phase = () => root().dataset.phase;
 
 const space = (type: "keyDown" | "keyUp") =>
   act(() => {
@@ -80,7 +97,7 @@ describe("App", () => {
     expect(stored().solves?.["3"] ?? []).toHaveLength(0);
   });
 
-  it("should give a new scramble after a solve", async () => {
+  it("should give a new scramble when a solve ends", async () => {
     render(<App />);
     const before = scrambleText();
     await solve(500, 1000);
@@ -101,11 +118,122 @@ describe("App", () => {
     expect(scrambleText().split(" ")).toHaveLength(40);
   });
 
-  it("should keep each cube's times apart", async () => {
+  it("should keep each cube's times apart when the cube changes", async () => {
     render(<App />);
     await solve(500, 3000);
     fireEvent.click(screen.getByRole("radio", { name: "2x2" }));
     expect(stored().solves?.["3"]).toHaveLength(1);
     expect(stored().solves?.["2"]).toHaveLength(0);
+  });
+
+  it("should time a solve when the screen is held and released", async () => {
+    render(<App />);
+    act(() => {
+      fireEvent.pointerDown(root(), { button: 0, pointerId: 1 });
+    });
+    expect(phase()).toBe("hold");
+    await wait(500);
+    expect(phase()).toBe("ready");
+    act(() => {
+      fireEvent.pointerUp(root(), { pointerId: 1 });
+    });
+    expect(phase()).toBe("run");
+    await wait(4000);
+    act(() => {
+      fireEvent.pointerDown(root(), { button: 0, pointerId: 1 });
+      fireEvent.pointerUp(root(), { pointerId: 1 });
+    });
+    expect(phase()).toBe("idle");
+    expect(stored().solves?.["3"]?.[0]?.ms).toBe(4000);
+  });
+
+  it("should not start from a tap on a button when the timer is at rest", () => {
+    render(<App />);
+    act(() => {
+      fireEvent.pointerDown(screen.getByRole("radio", { name: "5x5" }), {
+        button: 0,
+        pointerId: 1,
+      });
+    });
+    expect(phase()).toBe("idle");
+  });
+
+  it("should mark the last solve DNF and then delete it when its chips are tapped", async () => {
+    render(<App />);
+    await solve(500, 5000);
+    fireEvent.click(screen.getByRole("button", { name: "DNF" }));
+    expect(stored().solves?.["3"]?.[0]?.penalty).toBe("dnf");
+    expect(screen.getByText("DNF", { selector: "p" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Borrar tiempo" }));
+    expect(stored().solves?.["3"]).toHaveLength(0);
+  });
+
+  it("should clear the list only when Borrar todo is tapped twice", () => {
+    seed({ solves: { 3: [{ ms: 9000 }, { ms: 11000 }] } });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Ver tiempos" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Tiempos" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Borrar todo" }));
+    expect(stored().solves?.["3"] ?? [{}, {}]).toHaveLength(2);
+    fireEvent.click(sheet.getByRole("button", { name: "¿Borrar todo?" }));
+    expect(stored().solves?.["3"]).toHaveLength(0);
+  });
+
+  it("should count down and add +2 when inspection runs past 15 s", async () => {
+    seed({ settings: { inspection: true } });
+    render(<App />);
+    space("keyDown");
+    space("keyUp");
+    expect(phase()).toBe("inspect");
+    expect(screen.getByText("15", { selector: "p" })).toBeTruthy();
+    await wait(15_500);
+    expect(screen.getByText("+2", { selector: "p" })).toBeTruthy();
+    await solve(500, 6000);
+    expect(stored().solves?.["3"]?.[0]).toMatchObject({
+      ms: 6000,
+      penalty: "+2",
+    });
+  });
+
+  it("should show a pulse instead of the time when the running time is hidden", async () => {
+    seed({ settings: { showRunning: false } });
+    render(<App />);
+    space("keyDown");
+    await wait(500);
+    space("keyUp");
+    await wait(2000);
+    expect(phase()).toBe("run");
+    expect(document.querySelector(".pulse")).not.toBeNull();
+    expect(screen.queryByText(/^\d+\.\d\d$/, { selector: "p" })).toBeNull();
+  });
+
+  it("should change the hold time when another one is chosen in Configuración", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    fireEvent.click(screen.getByRole("radio", { name: "1 s" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    space("keyDown");
+    await wait(600);
+    expect(phase()).toBe("hold");
+    await wait(400);
+    expect(phase()).toBe("ready");
+  });
+
+  it("should draw a new scramble when the scramble is tapped", () => {
+    render(<App />);
+    const before = scrambleText();
+    fireEvent.click(screen.getByRole("button", { name: before }));
+    expect(scrambleText()).not.toBe(before);
+  });
+
+  it("should open the notation guide when the book icon is tapped", () => {
+    render(<App />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cómo leer el scramble" }),
+    );
+    const sheet = within(screen.getByRole("dialog", { name: "Notación" }));
+    expect(
+      sheet.getByRole("img", { name: "El cubo después de R'" }),
+    ).toBeTruthy();
   });
 });

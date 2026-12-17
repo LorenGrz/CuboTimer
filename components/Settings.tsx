@@ -1,19 +1,12 @@
-import type { Hold, Settings as S, Theme } from "@/lib/storage";
+import { HOLDS, THEMES, type Settings as S } from "@/lib/storage";
 import { InstallButton } from "./InstallButton";
 import { Field, Segmented, Switch } from "./ui";
 
-const HOLDS: { value: Hold; label: string }[] = [
-  { value: 0, label: "0" },
-  { value: 300, label: "0,3" },
-  { value: 500, label: "0,5" },
-  { value: 1000, label: "1 s" },
-];
-
-const THEMES: { value: Theme; label: string }[] = [
-  { value: "oscuro", label: "Oscuro" },
-  { value: "claro", label: "Claro" },
-  { value: "sistema", label: "Sistema" },
-];
+const holds = HOLDS.map((value) => ({ value, label: `${value / 1000} s` }));
+const themes = THEMES.map((value) => ({
+  value,
+  label: value[0]!.toUpperCase() + value.slice(1),
+}));
 
 /** Labels only, no explanations: every option says what it is. */
 export function Settings({
@@ -28,7 +21,7 @@ export function Settings({
       <Field label="Mantener apretado">
         <Segmented
           label="Mantener apretado"
-          options={HOLDS}
+          options={holds}
           value={settings.hold}
           onChange={(hold) => onChange({ hold })}
         />
@@ -36,7 +29,7 @@ export function Settings({
       <Field label="Tema">
         <Segmented
           label="Tema"
-          options={THEMES}
+          options={themes}
           value={settings.theme}
           onChange={(theme) => onChange({ theme })}
         />

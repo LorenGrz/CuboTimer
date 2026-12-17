@@ -10,7 +10,7 @@ describe("parseSaved", () => {
     }
   });
 
-  it("should keep valid settings and drop unknown values", () => {
+  it("should keep valid settings and drop unknown values when settings are mixed", () => {
     const { settings } = parseSaved({
       settings: {
         cube: 5,
@@ -31,7 +31,7 @@ describe("parseSaved", () => {
     expect(bad.settings).toMatchObject({ cube: 3, hold: 500, theme: "oscuro" });
   });
 
-  it("should keep valid solves per cube and drop broken ones", () => {
+  it("should keep valid solves per cube and drop broken ones when lists are mixed", () => {
     const { solves } = parseSaved({
       solves: {
         3: [

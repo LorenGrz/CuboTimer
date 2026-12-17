@@ -24,11 +24,15 @@ export function Clock({
   const now = useNow(from !== null);
 
   let text: string;
+  let warn = "";
   if (phase.k === "run") {
     text = format(Math.max(0, now - phase.start), decimals);
   } else if (inspectFrom !== null) {
     const left = Math.min(15, 15 - Math.floor((now - inspectFrom) / 1000));
     text = left > 0 ? String(left) : left > -2 ? "+2" : "DNF";
+    // The 8 and 12 s warnings, without sound: orange, then red.
+    if (left <= 3) warn = "text-[var(--c-R)]";
+    else if (left <= 7) warn = "text-[var(--c-L)]";
   } else if (phase.k === "hold" || phase.k === "ready") {
     text = format(0, decimals);
   } else if (last) {
@@ -48,7 +52,7 @@ export function Clock({
   return (
     <p
       // Minutes or three decimals: smaller, so the grown number still fits a phone.
-      className={`clock font-mono leading-none font-medium tracking-tight ${text.length > 5 ? "text-[clamp(3rem,11vw,8rem)]" : "text-[clamp(4rem,17vw,10rem)]"}`}
+      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,11vw,8rem)]" : "text-[clamp(4rem,17vw,10rem)]"}`}
       aria-live={phase.k === "idle" ? "polite" : "off"}
     >
       {text}

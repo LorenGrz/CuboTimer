@@ -28,7 +28,12 @@ number while it runs, and everything back on stop, all animated.
 - Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
   in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small under
   it. On desktop the stats table and the list sit in a left column.
-- Times and settings open as bottom sheets (native `<dialog>`, from AnotadorTruco).
+- Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
+  AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
+  in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no
+  extra button).
+- Sticker rects are outlined with `--sticker-line` so white reads on the light theme.
+- Inspection warns without sound too: the countdown turns orange at 8 s and red at 12 s.
 
 ## Alternatives considered
 

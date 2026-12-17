@@ -17,7 +17,7 @@ See AGENTS.md for the full table (dev/test/lint/typecheck/format/format:check).
 ## Architecture
 
 - `lib/cube.ts` (NxN sticker model: `solved`, `apply`, `parseMove`), `lib/scramble.ts` (random-move, never the same axis twice), `lib/stats.ts` (`effective`, `average`/`bestAverage` with the WCA trim, `mean`, `summary`, `format`), `lib/timer.ts` (`step`: idle → armed → inspect → hold → ready → run → done), `lib/storage.ts` (`parseSaved`, key `cubotimer:v1`: settings + one solve list per size), `lib/wake.ts`, `lib/sound.ts`, `lib/install.ts`.
-- `components/App.tsx`: state, keys and pointer, `data-phase` for the focus mode; `Clock` (rAF), `Hands`, `Net`, `Times` (`StatsSummary`, `StatsTable`, `TimesList`, `SolveActions`), `Settings`, `ui.tsx` (`Sheet`, `Segmented`, `Switch`, `IconButton`).
+- `components/App.tsx`: state, keys and pointer, `data-phase` for the focus mode; `Clock` (rAF, inspection colours), `Hands`, `Net`, `Notation` (notation guide), `Times` (`StatsSummary`, `StatsTable`, `TimesList`, `SolveActions`), `Settings`, `ui.tsx` (`Sheet`, `Segmented`, `Switch`, `IconButton`).
 - `public/sw.js` + `manifest.webmanifest`: installable and offline (ADR 0009).
 
 ## Conventions

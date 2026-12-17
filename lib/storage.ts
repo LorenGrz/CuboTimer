@@ -23,8 +23,8 @@ export type Solves = Record<Size, Solve[]>;
 export type Saved = { settings: Settings; solves: Solves };
 
 const KEY = "cubotimer:v1";
-const THEMES: readonly Theme[] = ["oscuro", "claro", "sistema"];
-const HOLDS: readonly Hold[] = [0, 300, 500, 1000];
+export const THEMES: readonly Theme[] = ["oscuro", "claro", "sistema"];
+export const HOLDS: readonly Hold[] = [0, 300, 500, 1000];
 const PENALTIES: readonly Penalty[] = ["none", "+2", "dnf"];
 
 export const defaultSettings: Settings = {

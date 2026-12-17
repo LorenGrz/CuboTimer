@@ -23,11 +23,12 @@ import { keepAwake } from "@/lib/wake";
 import { Clock } from "./Clock";
 import { Hands } from "./Hands";
 import { Net } from "./Net";
+import { Notation } from "./Notation";
 import { Settings } from "./Settings";
 import { SolveActions, StatsSummary, StatsTable, TimesList } from "./Times";
 import { arrowKeys, IconButton, Sheet } from "./ui";
 
-type Panel = "none" | "times" | "settings";
+type Panel = "none" | "times" | "settings" | "notation";
 
 // The scramble gets smaller as the cube grows, so 100 moves still fit.
 const SCRAMBLE_SIZE: Record<Size, string> = {
@@ -83,8 +84,17 @@ export function App() {
 
   function dispatch(type: Event["type"]) {
     const prev = phaseRef.current;
-    const out = step(prev, { type, t: performance.now() }, settings);
-    if (out.phase === prev) return;
+    const t = performance.now();
+    const out = step(prev, { type, t }, settings);
+    if (out.phase === prev) {
+      // A timer can fire a hair early against performance.now(): try again for what is left.
+      if (type === "tick" && prev.k === "hold")
+        holdTimer.current = setTimeout(
+          () => dispatch("tick"),
+          Math.max(1, settings.hold - (t - prev.since)),
+        );
+      return;
+    }
     phaseRef.current = out.phase;
     setPhase(out.phase);
     clearTimeout(holdTimer.current);
@@ -177,6 +187,7 @@ export function App() {
   const last = solves.at(-1);
   const list = (
     <TimesList
+      key={cube}
       solves={solves}
       decimals={settings.decimals}
       onPenalty={setPenalty}
@@ -193,7 +204,10 @@ export function App() {
       data-phase={phase.k}
       onPointerDown={onPointerDown}
       onPointerUp={() => dispatch("release")}
-      onPointerCancel={() => dispatch("release")}
+      // A cancelled touch goes back to rest, but never throws away a running solve.
+      onPointerCancel={() => {
+        if (phaseRef.current.k !== "run") dispatch("cancel");
+      }}
       onContextMenu={(e) => e.preventDefault()}
       className="h-dvh touch-none overflow-hidden select-none [-webkit-touch-callout:none]"
     >
@@ -208,10 +222,17 @@ export function App() {
 
         <main className="flex min-w-0 flex-1 flex-col">
           <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between">
+            <IconButton
+              label="Cómo leer el scramble"
+              onClick={() => setPanel("notation")}
+              className="-ml-2"
+            >
+              <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H19" />
+            </IconButton>
             <div
               role="radiogroup"
               aria-label="Cubo"
-              className="-ml-2 flex font-mono text-xs"
+              className="flex font-mono text-xs"
             >
               {SIZES.map((size, i) => (
                 <button
@@ -224,7 +245,7 @@ export function App() {
                   onKeyDown={(e) =>
                     arrowKeys(e, i, SIZES.length, (j) => chooseCube(SIZES[j]!))
                   }
-                  className="h-10 rounded-full px-2.5 text-apagado transition-colors aria-checked:bg-mesa aria-checked:text-texto sm:px-3"
+                  className="h-10 rounded-full px-2.5 text-apagado transition-colors hover:text-texto aria-checked:bg-mesa aria-checked:text-texto sm:px-3"
                 >
                   {size}x{size}
                 </button>
@@ -241,22 +262,20 @@ export function App() {
             </IconButton>
           </header>
 
-          <section className="chrome chrome-up mx-auto mt-6 flex max-w-3xl flex-col items-center gap-2 lg:mt-10">
-            <p
-              key={scr}
-              className={`rise text-center font-mono leading-relaxed text-balance ${SCRAMBLE_SIZE[cube]}`}
+          <section className="chrome chrome-up mx-auto mt-6 max-w-3xl lg:mt-10">
+            {/* Tapping the scramble draws another one. */}
+            <button
+              type="button"
+              onClick={() => setScr(scramble(cube))}
+              className="block w-full rounded-2xl px-2 py-1 transition-opacity hover:opacity-80 active:opacity-60"
             >
-              {scr}
-            </p>
-            <IconButton
-              label="Otro scramble"
-              onClick={() => {
-                setScr(scramble(cube));
-              }}
-              className="size-9"
-            >
-              <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" />
-            </IconButton>
+              <span
+                key={scr}
+                className={`rise block text-center font-mono leading-relaxed text-balance ${SCRAMBLE_SIZE[cube]}`}
+              >
+                {scr}
+              </span>
+            </button>
           </section>
 
           <div className="relative grid flex-1 place-items-center">
@@ -283,7 +302,7 @@ export function App() {
           <footer className="chrome chrome-down flex shrink-0 items-end justify-between gap-4">
             <Net
               net={apply(solved(cube), scr)}
-              className="w-40 sm:w-48 lg:w-64"
+              className="w-40 sm:w-48 lg:mx-auto lg:w-64"
             />
             <div className="lg:hidden">
               <StatsSummary
@@ -308,6 +327,13 @@ export function App() {
           <StatsTable solves={solves} decimals={settings.decimals} />
           {list}
         </div>
+      </Sheet>
+      <Sheet
+        open={panel === "notation"}
+        onClose={closeIf("notation")}
+        title="Notación"
+      >
+        <Notation />
       </Sheet>
       <Sheet
         open={panel === "settings"}

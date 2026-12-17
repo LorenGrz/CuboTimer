@@ -21,7 +21,7 @@ describe("scramble", () => {
     });
   }
 
-  it("should never turn the same axis twice in a row", () => {
+  it("should never turn the same axis twice in a row when scrambling any size", () => {
     for (let n = 2; n <= 7; n++)
       for (let seed = 0; seed < 50; seed++) {
         const axes = scramble(n, seeded(seed))

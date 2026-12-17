@@ -99,7 +99,7 @@ export function SolveActions({
 }) {
   const toggle = (p: Penalty) => onPenalty(solve.penalty === p ? "none" : p);
   const chip =
-    "h-9 min-w-11 rounded-full px-3 font-mono text-xs transition-colors aria-pressed:bg-texto aria-pressed:text-fondo";
+    "h-10 min-w-11 rounded-full px-3 font-mono text-xs transition-colors hover:text-texto aria-pressed:bg-texto aria-pressed:text-fondo";
   return (
     <div className="flex items-center gap-1 text-apagado">
       <button
@@ -122,7 +122,7 @@ export function SolveActions({
         type="button"
         aria-label="Borrar tiempo"
         onClick={onDelete}
-        className="grid size-9 place-items-center rounded-full transition-colors hover:text-texto"
+        className="grid size-10 place-items-center rounded-full transition-colors hover:text-texto"
       >
         <svg
           viewBox="0 0 24 24"

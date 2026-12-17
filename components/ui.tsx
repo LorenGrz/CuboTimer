@@ -70,7 +70,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`grid size-11 place-items-center rounded-full text-apagado transition-transform active:scale-90 ${className}`}
+      className={`grid size-11 place-items-center rounded-full text-apagado transition hover:text-texto active:scale-90 ${className}`}
     >
       <svg
         viewBox="0 0 24 24"
