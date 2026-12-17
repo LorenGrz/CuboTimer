@@ -1,26 +1,244 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Near-black and quiet: the six sticker colours are the only colour on screen. */
+:root,
+[data-theme="oscuro"] {
+  --fondo: #0d0d0f;
+  --mesa: #18181b;
+  --veta: #2a2a2f;
+  --texto: #efeee9;
+  --apagado: #7c7b83;
+  --sticker-line: #0d0d0f;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+[data-theme="claro"] {
+  --fondo: #f1f0eb;
+  --mesa: #ffffff;
+  --veta: #dcdad2;
+  --texto: #131316;
+  --apagado: #6c6a66;
+  --sticker-line: #131316;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Sistema repeats the Claro values: CSS cannot reuse a selector's variables inside a media query without JS. */
+@media (prefers-color-scheme: light) {
+  [data-theme="sistema"] {
+    --fondo: #f1f0eb;
+    --mesa: #ffffff;
+    --veta: #dcdad2;
+    --texto: #131316;
+    --apagado: #6c6a66;
+    --sticker-line: #131316;
   }
 }
 
+:root {
+  /* WCA colour scheme. Red and green double as "hold" and "go". */
+  --c-U: #f4f4ef;
+  --c-D: #ffd43b;
+  --c-F: #1fc26f;
+  --c-B: #2f6bff;
+  --c-R: #ff3b3b;
+  --c-L: #ff8a1f;
+  --acento: var(--c-F);
+}
+
+@theme inline {
+  --color-fondo: var(--fondo);
+  --color-mesa: var(--mesa);
+  --color-veta: var(--veta);
+  --color-texto: var(--texto);
+  --color-apagado: var(--apagado);
+  --color-acento: var(--acento);
+  --color-hold: var(--c-R);
+  --color-go: var(--c-F);
+  --font-display: var(--font-martian), ui-monospace, monospace;
+  --font-mono: var(--font-martian), ui-monospace, monospace;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  background: var(--fondo);
+  color: var(--texto);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 200ms;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--veta) transparent;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 3px;
+}
+
+/* ---------- The timer's focus mode ----------
+   App sets data-phase on its root. Holding: everything but the number and the hands fades away,
+   and both grow. Running: the hands leave too. Stopping brings it all back. */
+.chrome {
+  transition:
+    opacity 320ms var(--ease-out-soft),
+    translate 420ms var(--ease-out-soft),
+    filter 320ms var(--ease-out-soft);
+}
+[data-phase="hold"] .chrome,
+[data-phase="ready"] .chrome,
+[data-phase="run"] .chrome,
+[data-phase="done"] .chrome,
+[data-phase="armed"] .chrome,
+[data-phase="inspect"] .chrome {
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(4px);
+}
+[data-phase="hold"] .chrome-up,
+[data-phase="ready"] .chrome-up,
+[data-phase="run"] .chrome-up,
+[data-phase="inspect"] .chrome-up {
+  translate: 0 -16px;
+}
+[data-phase="hold"] .chrome-down,
+[data-phase="ready"] .chrome-down,
+[data-phase="run"] .chrome-down,
+[data-phase="inspect"] .chrome-down {
+  translate: 0 16px;
+}
+
+.clock {
+  transition:
+    scale 420ms var(--ease-out-soft),
+    color 160ms linear;
+  font-variant-numeric: tabular-nums;
+}
+[data-phase="hold"] .clock,
+[data-phase="ready"] .clock,
+[data-phase="inspect"] .clock {
+  scale: 1.45;
+}
+[data-phase="run"] .clock,
+[data-phase="done"] .clock {
+  scale: 1.7;
+}
+[data-phase="hold"] .clock {
+  color: var(--c-R);
+}
+[data-phase="ready"] .clock {
+  color: var(--c-F);
+}
+
+.hands {
+  color: var(--apagado);
+  transition:
+    scale 420ms var(--ease-out-soft),
+    opacity 260ms var(--ease-out-soft),
+    translate 420ms var(--ease-out-soft),
+    color 160ms linear;
+}
+[data-phase="hold"] .hands,
+[data-phase="ready"] .hands {
+  scale: 1.8;
+  translate: 0 28px;
+}
+[data-phase="hold"] .hands {
+  color: var(--c-R);
+}
+[data-phase="ready"] .hands {
+  color: var(--c-F);
+}
+[data-phase="run"] .hands,
+[data-phase="done"] .hands {
+  opacity: 0;
+  scale: 2.2;
+  translate: 0 48px;
+}
+
+/* Hidden running time: a slow pulse says it is still counting. */
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+    scale: 0.8;
+  }
+}
+.pulse {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* A new scramble fades in. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.rise {
+  animation: rise 360ms var(--ease-out-soft) both;
+}
+
+dialog.sheet {
+  margin: auto auto 0;
+  max-height: 90dvh;
+  width: 100%;
+  max-width: 32rem;
+  border-radius: 28px 28px 0 0;
+  background: var(--mesa);
+  color: var(--texto);
+  padding: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+/* Sheets slide up and back down; the backdrop fades with them. Sheet in components/ui.tsx stays mounted for SLIDE_MS. */
+dialog.sheet,
+dialog.sheet::backdrop {
+  transition:
+    translate 420ms var(--ease-out-soft),
+    opacity 420ms var(--ease-out-soft),
+    display 420ms allow-discrete,
+    overlay 420ms allow-discrete;
+}
+dialog.sheet {
+  translate: 0 100%;
+}
+dialog.sheet::backdrop {
+  background: color-mix(in oklab, #000 60%, transparent);
+  opacity: 0;
+}
+dialog.sheet[open] {
+  translate: 0 0;
+}
+dialog.sheet[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog.sheet[open] {
+    translate: 0 100%;
+  }
+  dialog.sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome,
+  .clock,
+  .hands,
+  dialog.sheet,
+  dialog.sheet::backdrop {
+    transition: none;
+  }
+  .pulse,
+  .rise {
+    animation: none;
+  }
 }

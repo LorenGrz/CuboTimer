@@ -1,40 +1,45 @@
 # Architecture - CuboTimer
 
-<!--
-Update this file in the same PR whenever architecture, modules, data model, external services,
-env vars or deploy change (AGENTS.md "Documentation rules"). Fill each section as the project
-grows; delete a guidance comment once real content replaces it.
--->
-
 ## Overview
 
-<!-- 3-5 sentences: what the system does, the main components, and how they fit together. -->
+A static, client-only Next.js page: one timer screen with three sheets (times, settings and the notation guide). State
+is the settings and one list of solves per cube size, kept in localStorage. A hand-written service
+worker makes it work offline after the first visit (ADR 0009).
 
 ## Modules / boundaries
 
-<!-- One entry per module/package/service: its responsibility and what it must not do. -->
+- `lib/` is pure logic with no React: `cube.ts` (NxN sticker model), `scramble.ts`, `stats.ts`
+  (WCA averages and formatting), `timer.ts` (state machine), `storage.ts` (the localStorage
+  boundary, validated by `parseSaved`), `wake.ts`, `sound.ts`, `install.ts`.
+- `components/` is the UI: `App` owns state and handlers; the others take props.
+- `app/` only wires the page and fonts.
 
 ## Data model
 
-<!-- Main entities/tables and how they relate. Link the real schema/migrations/types instead of
-     duplicating them. -->
+`Saved = { settings: Settings; solves: Record<2..7, Solve[]> }` in `lib/storage.ts`, key
+`cubotimer:v1`. `Solve = { ms, penalty: "none" | "+2" | "dnf", at, scramble }`, oldest first.
 
 ## Key flows
 
-<!-- The 2-4 flows a new session most needs to understand (e.g. request lifecycle, a core
-     user journey, a background job). One short paragraph each, naming the files involved. -->
+- Timing: space or a tap on the screen → `step(phase, press)` → `hold`; a timeout sends `tick`
+  after the hold time → `ready`; release → `run`; any key or tap → `done` with the solve, which
+  `App` stores with its scramble before drawing a new one; the release → `idle`.
+- Inspection (off by default): the first press and release start a 15 s count; the hold works as
+  above; the penalty comes from the time between the start of inspection and the release.
+- Focus mode: `data-phase` on `App`'s root; `app/globals.css` fades `.chrome` and grows `.clock`
+  and `.hands`.
+- Cube picture: `apply(solved(n), scramble)` rotates the stickers of each move's layers; `Net`
+  draws the six faces as a cross.
 
 ## External services
 
-<!-- Third-party APIs, cloud resources, SaaS dependencies - what each is used for and where
-     the integration lives in the code. -->
+None. Fonts are self-hosted by `next/font` at build time.
 
 ## Env vars
 
-<!-- Point at the real source (.env.example) instead of duplicating values; note here only
-     what's not obvious from the variable name. -->
+None.
 
 ## Deploy
 
-<!-- Where this runs (platform, region, account), how a deploy is triggered, and anything
-     manual a new session needs to know before touching it. -->
+GitHub Pages via `.github/workflows/deploy.yml` on every push to `main` (static export to
+`out/`, basePath `/CuboTimer`).

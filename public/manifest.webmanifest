@@ -1,32 +1,27 @@
 {
-  "name": "Anotador de truco",
-  "short_name": "Truco",
-  "description": "Anotador de truco con fósforos, a 15 o a 30. Anda sin internet.",
+  "name": "CuboTimer",
+  "short_name": "CuboTimer",
+  "description": "Timer de cubo de 2x2 a 7x7. Anda sin internet.",
   "lang": "es",
-  "start_url": "/AnotadorTruco/",
-  "scope": "/AnotadorTruco/",
+  "start_url": "/CuboTimer/",
+  "scope": "/CuboTimer/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#211812",
-  "theme_color": "#211812",
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
   "icons": [
+    { "src": "/CuboTimer/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     {
-      "src": "/AnotadorTruco/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    },
-    {
-      "src": "/AnotadorTruco/icon-192.png",
+      "src": "/CuboTimer/icon-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/AnotadorTruco/icon-512.png",
+      "src": "/CuboTimer/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "/AnotadorTruco/icon-512.png",
+      "src": "/CuboTimer/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

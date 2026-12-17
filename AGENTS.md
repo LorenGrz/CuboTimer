@@ -34,23 +34,25 @@ Non-negotiable for every agent and model working in this repo (source: agents-co
 
 ## Purpose
 
-<!-- One or two sentences: what this project does and for whom. -->
+Minimal speedcubing timer (Spanish UI, almost no text): hold half a second to arm, release to start, any key or tap to stop. Random-move scrambles for 2x2 to 7x7, the scrambled cube drawn as an unfolded cross, WCA averages (ao5, ao12, ao100), optional 15 s inspection, installable and offline. Static site on GitHub Pages: https://lorengrz.github.io/CuboTimer/
 
 ## Stack
 
-- Type: next
+- Next.js 16 (App Router, `output: "export"`, `basePath: "/CuboTimer"`), React 19, TypeScript, Tailwind v4
+- Vitest 5 + Testing Library (jsdom) - needs Node 22 (CI); on Node 20 run `npx -p node@22 node node_modules/vitest/vitest.mjs run`
 - Package manager: pnpm
 
 ## Commands
 
-| Command             | Purpose                          |
-| ------------------- | -------------------------------- |
-| `pnpm dev`          | Run the app locally              |
-| `pnpm test`         | Run the test suite               |
-| `pnpm lint`         | Lint (`--max-warnings 0` in CI)  |
-| `pnpm typecheck`    | Type-check without emitting      |
-| `pnpm format`       | Auto-format                      |
-| `pnpm format:check` | Check formatting without writing |
+| Command             | Purpose                                   |
+| ------------------- | ----------------------------------------- |
+| `pnpm dev`          | Run the app at `localhost:3000/CuboTimer` |
+| `pnpm test`         | Run the test suite                        |
+| `pnpm lint`         | Lint (`--max-warnings 0` in CI)           |
+| `pnpm typecheck`    | Type-check without emitting               |
+| `pnpm format`       | Auto-format                               |
+| `pnpm format:check` | Check formatting without writing          |
+| `pnpm build`        | Static export to `out/`                   |
 
 <!-- agents-index:start -->
 
@@ -71,40 +73,27 @@ Before implementing, read the skill for what you are touching.
 
 <!-- agents-index:end -->
 
-## How we work (specs for big work, with mattpocock-skills)
+## How we work
 
-1. Everything starts as an issue in the Project: `scripts/gh-flow.sh issue <feat|fix|refactor|chore> "<title>"`.
-2. `feat`/`refactor` work that is big (touches several modules or needs a design decision): `grilling` interview -> `to-spec` writes `.scratch/<slug>/spec.md` -> `to-tickets` splits it into `.scratch/<slug>/issues/NN-<slug>.md`. Small changes skip the spec and go straight to step 4 (they still ship with tests).
-3. `fix` work: `diagnosing-bugs`; only write a spec if the fix changes behavior.
-4. `scripts/gh-flow.sh start <feat|fix|refactor> <slug> --issue N` (or one worktree per ticket for parallel work).
-5. Execute ticket by ticket, test first with `tdd` (`implement-spec` runs the unblocked tickets in parallel).
-6. `code-review` (Standards and Spec) -> `scripts/gh-flow.sh pr` (what must outlive the spec goes to an ADR first) -> wait for CI to go green -> `scripts/gh-flow.sh merge`. The issue closes and the Project moves it to Done automatically.
-7. Agents without mattpocock-skills installed: follow the same seven steps manually.
-
-`to-spec`, `to-tickets` and `implement-spec` are invoked by the user (`/to-spec`, ...); an agent reads their `SKILL.md` and follows it instead. Their issue tracker is `.scratch/` (local, gitignored), not the Project.
-
-### Branch and PR rules
-
-- Base branch is `dev`. Never commit or push directly to `dev` or `main`.
-- One branch per issue: `feat|fix|refactor/<issue>-<slug>`.
-- PR titles are Conventional Commits (`feat: ...`, `fix: ...`, `refactor: ...`, `chore: ...`) - the squash merge uses the PR title as the commit message.
-- `main` only changes via `scripts/gh-flow.sh release` (a `dev` -> `main` PR, merged with a merge commit).
+1. Big `feat`/`refactor` work (several modules or a design decision): `grilling` interview -> spec or plan in `.scratch/<slug>/`. Small changes go straight to step 2 (they still ship with tests).
+2. `fix` work: `diagnosing-bugs` first.
+3. Branch from `main`: `git checkout -b feat|fix|refactor/<slug> origin/main`, test first, atomic Conventional Commits.
+4. Review (Standards and Spec), push the branch, `gh pr create --base main`, wait for CI, merge with a merge commit, delete the branch.
+5. Every merge to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`).
 
 ### Workflow contract (where each rule is enforced)
 
-Changing one of these rules (base branch, branch naming, merge strategy, required checks, commit format) means updating **every** row below in the same PR, plus an ADR in `docs/decisions/`.
+Light flow (ADR 0008): no `dev` branch, no Project board. Changing a rule below means updating every row in the same PR, plus an ADR.
 
-| Rule                                               | Documented         | Enforced by                                                                                     |
-| -------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
-| No direct commits/pushes to `dev`/`main`           | this section       | `.claude/hooks/guard-branch.sh`, `.githooks/pre-push`, GitHub branch protection                 |
-| Branch naming `feat\|fix\|refactor/<issue>-<slug>` | this section       | `scripts/gh-flow.sh start`                                                                      |
-| PR to `dev`, squash merge, delete branch           | this section       | `scripts/gh-flow.sh pr\|merge`, repo merge settings                                             |
-| Conventional Commit PR titles                      | this section       | `.github/workflows/pr-title.yml`                                                                |
-| Lint/typecheck/test/build must pass                | Definition of done | `.github/workflows/ci.yml` (`ci` check, required by branch protection), `scripts/gh-flow.sh pr` |
-| Releases `dev` -> `main`                           | this section       | `scripts/gh-flow.sh release`                                                                    |
-| Issues tracked in the Project                      | Project backlog    | `.github/ISSUE_TEMPLATE/*.yml` (`projects:`), `scripts/gh-flow.sh issue`                        |
+| Rule                                      | Documented         | Enforced by                                                   |
+| ----------------------------------------- | ------------------ | ------------------------------------------------------------- |
+| No direct commits/pushes to `main`        | this section       | `.claude/hooks/guard-branch.sh`, `.githooks/pre-push`         |
+| PR to `main`, merge commit, delete branch | this section       | manual (`gh pr merge --merge --delete-branch`)                |
+| Conventional Commit PR titles             | this section       | `.github/workflows/pr-title.yml`                              |
+| Lint/typecheck/test/build must pass       | Definition of done | `.github/workflows/ci.yml`                                    |
+| Deploy on merge to `main`                 | this section       | `.github/workflows/deploy.yml` (Pages source: GitHub Actions) |
 
-GitHub-side settings (branch protection, merge strategy) are not in the repo: change them with `gh` and record the change in the ADR. CI warns (`scripts/docs-check.sh`) when a PR touches an enforcement file without touching `AGENTS.md`.
+GitHub-side settings (Pages source, merge strategy) are not in the repo: change them with `gh` and record the change in an ADR. CI warns (`scripts/docs-check.sh`) when a PR touches an enforcement file without touching `AGENTS.md`.
 
 ## Engineering standards
 
@@ -120,11 +109,19 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 - **Testing**: behavior over implementation, name by `should <expected> when <condition>`, mock at the boundary, cover happy path + edge cases + errors. Deeper: `unit-test-generator` to write, `execute-test-suite` to run and fix.
 - **Commits**: Conventional Commits (`type(scope): subject`), one logical change per commit. Deeper: `conventional-commit-generator`.
 
-{{STACK_CONVENTIONS}}
+## Stack conventions
+
+- Pure logic lives in `lib/` (no React, fully unit-tested); UI in `components/`; `app/` only wires the page.
+- The app is client-only (`components/AppLoader.tsx` uses `dynamic(..., { ssr: false })`): it reads `localStorage` on first render.
+- The timer is a pure state machine (`lib/timer.ts` `step`). `App` keeps the current phase in a ref too, because a key and a pointer event can arrive before React re-renders; timers (hold, inspection warnings) start in the event handler that enters the phase.
+- The focus mode is CSS only: `App` sets `data-phase` on its root and `app/globals.css` fades `.chrome`, grows `.clock` and `.hands`. No animation library.
+- `useEffect` only for outside systems (window keys, the service worker, `<html data-theme>`, the wake lock, animation frames in `Clock`).
+- Little text by design (ADR 0010): no hints or explanations; state reads through colour, size and motion.
+- localStorage is an untrusted boundary: `lib/storage.ts` `parseSaved` narrows it.
 
 ## Documentation rules
 
-- Spec and tickets live in `.scratch/<slug>/` (gitignored, never committed) only while the work runs: it is the issue tracker of mattpocock-skills (`spec.md`, `issues/NN-<slug>.md` with `Status:` and `Blocked by:` lines; the team's issues stay in the Project). Copy an approved plan (a Claude plan-mode plan lives in `~/.claude/plans`) into `.scratch/<slug>/plan.md` before implementing (`spec.md` is only `to-spec`'s). What must outlive them goes to an ADR before the PR that finishes the work.
+- Spec and tickets live in `.scratch/<slug>/` (gitignored, never committed) only while the work runs: it is the issue tracker of mattpocock-skills (`spec.md`, `issues/NN-<slug>.md` with `Status:` and `Blocked by:` lines; there is no Project board, ADR 0008). Copy an approved plan (a Claude plan-mode plan lives in `~/.claude/plans`) into `.scratch/<slug>/plan.md` before implementing (`spec.md` is only `to-spec`'s). What must outlive them goes to an ADR before the PR that finishes the work.
 - If the app sends prompts to an AI model, every prompt lives in `docs/prompts.md`: a verbatim copy, the file/function that owns it (the code stays the source of truth), and a short history of what was tried and why it changed. Update it in the same PR as any prompt change.
 - Any decision with a real trade-off (architecture, a hard-to-reverse library/service choice, data model, security trade-off) gets a new ADR in `docs/decisions/` - copy `docs/decisions/0000-template.md`.
 - When work pauses mid-flight, update `docs/plans/HANDOFF.md` before stopping, not after.
@@ -142,8 +139,20 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 
 ## Known issues
 
-<!-- Keep this list current; delete the placeholder once there is real content. -->
+- Scrambles are random-move, not random-state (`lib/scramble.ts`): fine for practice, not WCA-grade.
 
-## Project backlog
+## This is NOT the Next.js you know
 
-https://github.com/users/LorenGrz/projects/TBD
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

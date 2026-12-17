@@ -13,10 +13,7 @@ export function InstallButton() {
   const prompt = useSyncExternalStore(subscribeInstall, canPrompt, () => false);
   const [help, setHelp] = useState(false);
 
-  if (isStandalone())
-    return (
-      <p className="text-sm text-apagado">Ya la tenés instalada como app.</p>
-    );
+  if (isStandalone()) return null;
 
   const ios = isIos(
     navigator.userAgent,

@@ -1,0 +1,47 @@
+# 0010. Dark, quiet design with a CSS focus mode
+
+## Status
+
+Accepted
+
+## Date
+
+2026-12-17
+
+## Context
+
+Loren asked for a minimalist, good-looking cube timer, with the functions of cstimer and
+cronometrocubero but little noise: "less text is better". The scramble and the number must read
+well; holding should make everything else disappear and the hands and number grow, then only the
+number while it runs, and everything back on stop, all animated.
+
+## Decision
+
+- Near-black (`#0d0d0f`) with a light theme and Sistema; the six WCA sticker colours are the only
+  colour on screen. Red and green (the R and F stickers) double as "holding" and "let go".
+- Martian Mono for the number and the scramble (tabular, readable moves), Instrument Sans for the
+  few labels.
+- No explanatory text: state shows through colour, size and motion. Two hands (stackmat-like SVG)
+  under the number grow red while held and turn green when the hold time is reached.
+- Focus mode in CSS only: `data-phase` on the root; `.chrome` fades and blurs out, `.clock` and
+  `.hands` scale up; while running the hands leave. Reduced motion turns transitions off.
+- Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
+  in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small under
+  it. On desktop the stats table and the list sit in a left column.
+- Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
+  AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
+  in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no
+  extra button).
+- Sticker rects are outlined with `--sticker-line` so white reads on the light theme.
+- Inspection warns without sound too: the countdown turns orange at 8 s and red at 12 s.
+
+## Alternatives considered
+
+- Everything visible while running, like cstimer: noisier, and Loren asked for the opposite.
+- An animation library: the transitions are a few properties on one attribute.
+
+## Consequences
+
+- New UI states only need a `data-phase` selector in `app/globals.css`.
+- The number shrinks one step past five characters (minutes, three decimals) so the grown number
+  still fits a phone.

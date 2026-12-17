@@ -13,16 +13,14 @@ function tone(freq: number, at: number, dur: number, vol: number): void {
   osc.stop(at + dur);
 }
 
-/** Synthesized cues, no audio files: a soft strike per point, two warm tones for the win. */
-export function play(cue: "point" | "win"): void {
+/** Synthesized cues, no audio files: inspection warnings at 8 and 12 s, a tick on start and on stop. */
+export function play(cue: "warn" | "start" | "stop"): void {
   if (typeof AudioContext === "undefined") return;
   ctx ??= new AudioContext();
   const t = ctx.currentTime;
-  if (cue === "point") tone(520, t, 0.07, 0.07);
-  else {
-    tone(523, t, 0.3, 0.18);
-    tone(784, t + 0.22, 0.5, 0.18);
-  }
+  if (cue === "warn") tone(880, t, 0.12, 0.12);
+  else if (cue === "start") tone(660, t, 0.06, 0.08);
+  else tone(440, t, 0.09, 0.1);
 }
 
 export function buzz(pattern: number | number[]): void {
