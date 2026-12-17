@@ -31,7 +31,7 @@ number while it runs, and everything back on stop, all animated.
   mirrored by an empty column of the same width, so the whole middle column (and the number) stays
   centred on the screen; the clock is capped by that column's width (`cqi`) so a long time does not
   push it off centre, and the scramble is a step smaller at `lg`, where that column is narrowest.
-  The hands are 44px at rest (28px on screens under 700px tall).
+  The hands are 44px at rest (28px on phones under 700px tall).
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
   AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
   in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no
