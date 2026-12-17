@@ -43,17 +43,21 @@ export function Clock({
   }
 
   const ref = useRef<HTMLParagraphElement>(null);
-  const focus = phase.k !== "idle";
+  // Timing (inspection, hold, run): big and centred. Arming the inspection and stopping are not.
+  const focus =
+    phase.k === "inspect" ||
+    phase.k === "hold" ||
+    phase.k === "ready" ||
+    phase.k === "run";
   const hidden = phase.k === "run" && !showRunning;
   const chars = hidden ? 0 : text.length;
-  // Outside system: the layout box and the viewport. Out of rest the number flies to the middle of the
+  // Outside system: the layout box and the viewport. While timing the number flies to the middle of the
   // screen and grows to 85% of its width (55% of its height at most), measured again when the number of
   // characters changes; globals.css reads the variables. The hidden-time dot keeps the last values.
   // shortcut: a resize mid-solve keeps the old values, fine until someone resizes while timing.
   useLayoutEffect(() => {
     const el = ref.current;
-    const root = el?.closest<HTMLElement>("[data-phase]");
-    if (!focus || !el || !root || chars === 0) return;
+    if (!focus || !el || chars === 0) return;
     let x = 0;
     let y = 0;
     // Layout offsets ignore transforms, so this is where the number sits at rest.
@@ -67,9 +71,9 @@ export function Clock({
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    root.style.setProperty("--focus-x", `${innerWidth / 2 - x - w / 2}px`);
-    root.style.setProperty("--focus-y", `${innerHeight / 2 - y - h / 2}px`);
-    root.style.setProperty(
+    el.style.setProperty("--focus-x", `${innerWidth / 2 - x - w / 2}px`);
+    el.style.setProperty("--focus-y", `${innerHeight / 2 - y - h / 2}px`);
+    el.style.setProperty(
       "--focus-k",
       String(Math.min((0.85 * innerWidth) / w, (0.55 * innerHeight) / h)),
     );

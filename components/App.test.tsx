@@ -32,6 +32,19 @@ class FakePointerEvent extends MouseEvent {
 window.PointerEvent = FakePointerEvent as unknown as typeof PointerEvent;
 Element.prototype.setPointerCapture = () => {};
 
+// jsdom has no layout either: every element's box comes from here (jsdom's own answer is 0).
+const box = { left: 0, top: 0, width: 0, height: 0 };
+for (const [prop, key] of [
+  ["offsetLeft", "left"],
+  ["offsetTop", "top"],
+  ["offsetWidth", "width"],
+  ["offsetHeight", "height"],
+] as const)
+  Object.defineProperty(HTMLElement.prototype, prop, {
+    configurable: true,
+    get: () => box[key],
+  });
+
 const seed = (saved: object) =>
   localStorage.setItem("cubotimer:v1", JSON.stringify(saved));
 const root = () => document.querySelector<HTMLElement>("[data-phase]")!;
@@ -62,6 +75,7 @@ async function solve(hold: number, ms: number) {
 describe("App", () => {
   beforeEach(() => {
     localStorage.clear();
+    Object.assign(box, { left: 0, top: 0, width: 0, height: 0 });
     vi.useFakeTimers({
       toFake: [
         "setTimeout",
@@ -250,6 +264,54 @@ describe("App", () => {
     expect(clock().className).toContain("--c-L");
     await wait(4_000);
     expect(clock().className).toContain("--c-R");
+  });
+
+  it("should send the number to the middle of the screen at 85% of its width when space is held", () => {
+    // jsdom's window is 1024x768; the number sits at (100, 50), 200x100.
+    Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
+    render(<App />);
+    const clock = document.querySelector<HTMLElement>(".clock")!;
+    expect(clock.style.getPropertyValue("--focus-k")).toBe("");
+    space("keyDown");
+    expect(clock.style.getPropertyValue("--focus-x")).toBe("312px");
+    expect(clock.style.getPropertyValue("--focus-y")).toBe("284px");
+    // 85% of 1024 / 200 = 4.35, 55% of 768 / 100 = 4.22: the height wins.
+    expect(Number(clock.style.getPropertyValue("--focus-k"))).toBeCloseTo(
+      4.224,
+    );
+  });
+
+  it("should measure the number again when the running time reaches 10 s", async () => {
+    Object.assign(box, { left: 100, top: 50, width: 200, height: 1 });
+    render(<App />);
+    space("keyDown");
+    await wait(500);
+    space("keyUp");
+    const k = () =>
+      Number(
+        document
+          .querySelector<HTMLElement>(".clock")!
+          .style.getPropertyValue("--focus-k"),
+      );
+    expect(k()).toBeCloseTo((0.85 * 1024) / 200);
+    box.width = 250; // "10.00" is a character wider than "9.99"
+    await wait(5_000);
+    expect(k()).toBeCloseTo((0.85 * 1024) / 200);
+    await wait(5_500);
+    expect(k()).toBeCloseTo((0.85 * 1024) / 250);
+  });
+
+  it("should leave the number in place when the first press only arms the inspection", () => {
+    seed({ settings: { inspection: true } });
+    Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
+    render(<App />);
+    const clock = () => document.querySelector<HTMLElement>(".clock")!;
+    space("keyDown");
+    expect(phase()).toBe("armed");
+    expect(clock().style.getPropertyValue("--focus-k")).toBe("");
+    space("keyUp");
+    expect(phase()).toBe("inspect");
+    expect(clock().style.getPropertyValue("--focus-k")).not.toBe("");
   });
 
   it("should go back to rest when a touch is cancelled during a hold", () => {
