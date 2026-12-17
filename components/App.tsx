@@ -210,9 +210,10 @@ export function App() {
         if (phaseRef.current.k !== "run") dispatch("cancel");
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className="h-dvh touch-none overflow-hidden select-none [-webkit-touch-callout:none]"
+      className="relative h-dvh touch-none overflow-hidden select-none [-webkit-touch-callout:none]"
     >
-      {/* Desktop: an empty third column as wide as the stats keeps the clock in the middle of the screen. */}
+      {/* Desktop: an empty third column as wide as the stats keeps the clock in the middle of the screen;
+          both side tracks must stay equal. */}
       <div className="mx-auto flex h-full max-w-7xl gap-6 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[14rem_minmax(0,1fr)_14rem] lg:grid-rows-1 lg:px-8 xl:gap-10">
         <aside
           data-no-pad
@@ -222,7 +223,7 @@ export function App() {
           {list}
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className="@container flex min-w-0 flex-1 flex-col">
           <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between">
             <IconButton
               label="Cómo leer el scramble"
@@ -315,7 +316,8 @@ export function App() {
               />
             </div>
           </footer>
-          <p className="chrome pt-3 text-center text-[10px] tracking-wide text-apagado">
+          {/* Bottom right of the screen: last line on a phone, the corner of the empty column on desktop. */}
+          <p className="chrome pt-3 text-right text-[10px] tracking-wide text-apagado lg:absolute lg:right-8 lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))] lg:pt-0">
             by LorenGrz
           </p>
         </main>
