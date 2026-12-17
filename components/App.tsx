@@ -1,0 +1,321 @@
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
+import { apply, solved } from "@/lib/cube";
+import { registerServiceWorker } from "@/lib/install";
+import { scramble } from "@/lib/scramble";
+import { buzz, play } from "@/lib/sound";
+import type { Penalty, Solve } from "@/lib/stats";
+import {
+  load,
+  save,
+  SIZES,
+  type Saved,
+  type Settings as S,
+  type Size,
+} from "@/lib/storage";
+import { IDLE, step, type Event, type Phase } from "@/lib/timer";
+import { keepAwake } from "@/lib/wake";
+import { Clock } from "./Clock";
+import { Hands } from "./Hands";
+import { Net } from "./Net";
+import { Settings } from "./Settings";
+import { SolveActions, StatsSummary, StatsTable, TimesList } from "./Times";
+import { arrowKeys, IconButton, Sheet } from "./ui";
+
+type Panel = "none" | "times" | "settings";
+
+// The scramble gets smaller as the cube grows, so 100 moves still fit.
+const SCRAMBLE_SIZE: Record<Size, string> = {
+  2: "text-2xl lg:text-4xl",
+  3: "text-xl lg:text-3xl",
+  4: "text-base lg:text-xl",
+  5: "text-sm lg:text-lg",
+  6: "text-xs lg:text-lg",
+  7: "text-xs lg:text-base",
+};
+
+export function App() {
+  const [saved, setSaved] = useState<Saved>(load);
+  const { settings } = saved;
+  const cube = settings.cube;
+  const solves = saved.solves[cube];
+  const [scr, setScr] = useState(() => scramble(cube));
+  const [phase, setPhase] = useState<Phase>(IDLE);
+  const [panel, setPanel] = useState<Panel>("none");
+  // The last solve's +2/DNF chips show only right after it was timed.
+  const [fresh, setFresh] = useState(false);
+
+  // Key and pointer events can arrive twice before a render: the machine reads the phase from here.
+  const phaseRef = useRef<Phase>(IDLE);
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const warnTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const update = (f: (s: Saved) => Saved) =>
+    setSaved((prev) => {
+      const next = f(prev);
+      save(next);
+      return next;
+    });
+
+  const setSolves = (f: (list: Solve[]) => Solve[]) =>
+    update((s) => ({
+      ...s,
+      solves: { ...s.solves, [s.settings.cube]: f(s.solves[s.settings.cube]) },
+    }));
+
+  const changeSettings = (patch: Partial<S>) =>
+    update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+
+  const cue = (sound: "warn" | "start" | "stop", vibration: number) => {
+    if (settings.sound) play(sound);
+    if (settings.vibrate) buzz(vibration);
+  };
+
+  const clearWarns = () => {
+    warnTimers.current.forEach(clearTimeout);
+    warnTimers.current = [];
+  };
+
+  function dispatch(type: Event["type"]) {
+    const prev = phaseRef.current;
+    const out = step(prev, { type, t: performance.now() }, settings);
+    if (out.phase === prev) return;
+    phaseRef.current = out.phase;
+    setPhase(out.phase);
+    clearTimeout(holdTimer.current);
+    const next = out.phase;
+    if (next.k === "hold")
+      holdTimer.current = setTimeout(() => dispatch("tick"), settings.hold);
+    if (next.k === "inspect" && prev.k === "armed")
+      warnTimers.current = [8000, 12000].map((ms) =>
+        setTimeout(() => cue("warn", 40), ms),
+      );
+    if (next.k === "run") {
+      clearWarns();
+      cue("start", 15);
+    }
+    if (next.k === "idle") clearWarns();
+    if (out.done) {
+      const { ms, penalty } = out.done;
+      setSolves((list) => [
+        ...list,
+        { ms, penalty, at: Date.now(), scramble: scr },
+      ]);
+      setScr(scramble(cube));
+      setFresh(true);
+      cue("stop", 30);
+    }
+  }
+
+  const idle = phase.k === "idle";
+
+  const chooseCube = (size: Size) => {
+    if (size === cube) return;
+    changeSettings({ cube: size });
+    setScr(scramble(size));
+    setFresh(false);
+  };
+
+  const setPenalty = (index: number, penalty: Penalty) =>
+    setSolves((list) =>
+      list.map((s, i) => (i === index ? { ...s, penalty } : s)),
+    );
+  const remove = (index: number) => {
+    setSolves((list) => list.filter((_, i) => i !== index));
+    if (index === solves.length - 1) setFresh(false);
+  };
+
+  // A tap on the screen holds the pad; buttons keep their own taps while the timer is at rest.
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || panel !== "none") return;
+    const target = e.target as Element;
+    if (idle && target.closest("button, a, [data-no-pad]")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dispatch("press");
+  };
+
+  const onKey = useEffectEvent((e: KeyboardEvent, down: boolean) => {
+    if (document.querySelector("dialog[open]")) return;
+    const k = phaseRef.current.k;
+    if (down && e.key === "Escape" && k !== "run") return dispatch("cancel");
+    // Any key stops a running timer; its release then counts as the stopping key's.
+    const mine = e.code === "Space" || k === "run" || k === "done";
+    if (!mine || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    if (down && e.repeat) return;
+    dispatch(down ? "press" : "release");
+  });
+
+  // Outside systems: the keyboard, the offline worker, the page theme and the screen wake lock.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => onKey(e, true);
+    const up = (e: KeyboardEvent) => onKey(e, false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") registerServiceWorker();
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.theme]);
+  useEffect(() => keepAwake(!idle), [idle]);
+
+  // A dialog's close event arrives after the next panel opened: only close the panel it belongs to.
+  const closeIf = (p: Panel) => () =>
+    setPanel((cur) => (cur === p ? "none" : cur));
+
+  const last = solves.at(-1);
+  const list = (
+    <TimesList
+      solves={solves}
+      decimals={settings.decimals}
+      onPenalty={setPenalty}
+      onDelete={remove}
+      onClear={() => {
+        setSolves(() => []);
+        setFresh(false);
+      }}
+    />
+  );
+
+  return (
+    <div
+      data-phase={phase.k}
+      onPointerDown={onPointerDown}
+      onPointerUp={() => dispatch("release")}
+      onPointerCancel={() => dispatch("release")}
+      onContextMenu={(e) => e.preventDefault()}
+      className="h-dvh touch-none overflow-hidden select-none [-webkit-touch-callout:none]"
+    >
+      <div className="mx-auto flex h-full max-w-6xl gap-10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-8">
+        <aside
+          data-no-pad
+          className="chrome hidden w-72 shrink-0 flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"
+        >
+          <StatsTable solves={solves} decimals={settings.decimals} />
+          {list}
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col">
+          <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between">
+            <div
+              role="radiogroup"
+              aria-label="Cubo"
+              className="-ml-2 flex font-mono text-xs"
+            >
+              {SIZES.map((size, i) => (
+                <button
+                  key={size}
+                  type="button"
+                  role="radio"
+                  aria-checked={size === cube}
+                  tabIndex={size === cube ? 0 : -1}
+                  onClick={() => chooseCube(size)}
+                  onKeyDown={(e) =>
+                    arrowKeys(e, i, SIZES.length, (j) => chooseCube(SIZES[j]!))
+                  }
+                  className="h-10 rounded-full px-2.5 text-apagado transition-colors aria-checked:bg-mesa aria-checked:text-texto sm:px-3"
+                >
+                  {size}x{size}
+                </button>
+              ))}
+            </div>
+            <IconButton
+              label="Configuración"
+              onClick={() => setPanel("settings")}
+              className="-mr-2"
+            >
+              <path d="M4 7h10m4 0h2M4 17h4m4 0h8" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="10" cy="17" r="2" />
+            </IconButton>
+          </header>
+
+          <section className="chrome chrome-up mx-auto mt-6 flex max-w-3xl flex-col items-center gap-2 lg:mt-10">
+            <p
+              key={scr}
+              className={`rise text-center font-mono leading-relaxed text-balance ${SCRAMBLE_SIZE[cube]}`}
+            >
+              {scr}
+            </p>
+            <IconButton
+              label="Otro scramble"
+              onClick={() => {
+                setScr(scramble(cube));
+              }}
+              className="size-9"
+            >
+              <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" />
+            </IconButton>
+          </section>
+
+          <div className="relative grid flex-1 place-items-center">
+            <div className="flex flex-col items-center gap-5">
+              <Clock
+                phase={phase}
+                last={last}
+                decimals={settings.decimals}
+                showRunning={settings.showRunning}
+              />
+              <Hands />
+              <div className="chrome h-9">
+                {fresh && last && idle && (
+                  <SolveActions
+                    solve={last}
+                    onPenalty={(p) => setPenalty(solves.length - 1, p)}
+                    onDelete={() => remove(solves.length - 1)}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <footer className="chrome chrome-down flex shrink-0 items-end justify-between gap-4">
+            <Net
+              net={apply(solved(cube), scr)}
+              className="w-40 sm:w-48 lg:w-64"
+            />
+            <div className="lg:hidden">
+              <StatsSummary
+                solves={solves}
+                decimals={settings.decimals}
+                onOpen={() => setPanel("times")}
+              />
+            </div>
+          </footer>
+          <p className="chrome pt-3 text-center text-[10px] tracking-wide text-apagado">
+            by LorenGrz
+          </p>
+        </main>
+      </div>
+
+      <Sheet
+        open={panel === "times"}
+        onClose={closeIf("times")}
+        title="Tiempos"
+      >
+        <div className="flex flex-col gap-6">
+          <StatsTable solves={solves} decimals={settings.decimals} />
+          {list}
+        </div>
+      </Sheet>
+      <Sheet
+        open={panel === "settings"}
+        onClose={closeIf("settings")}
+        title="Configuración"
+      >
+        <Settings settings={settings} onChange={changeSettings} />
+      </Sheet>
+    </div>
+  );
+}
