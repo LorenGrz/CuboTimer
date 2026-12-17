@@ -53,7 +53,7 @@ export function Clock({
   const hidden = phase.k === "run" && !showRunning;
   const chars = hidden ? 0 : text.length;
   // Outside system: the layout box and the viewport. While timing the number flies to the middle of the
-  // screen and grows to 85% of its width (55% of its height at most), measured again when the number of
+  // screen and grows to 75% of its width (55% of its height at most), measured again when the number of
   // characters changes; globals.css reads the variables. The hidden-time dot keeps the last values.
   // shortcut: a resize mid-solve keeps the old values, fine until someone resizes while timing.
   useLayoutEffect(() => {
@@ -76,7 +76,7 @@ export function Clock({
     el.style.setProperty("--focus-y", `${innerHeight / 2 - y - h / 2}px`);
     el.style.setProperty(
       "--focus-k",
-      String(Math.min((0.85 * innerWidth) / w, (0.55 * innerHeight) / h)),
+      String(Math.min((0.75 * innerWidth) / w, (0.55 * innerHeight) / h)),
     );
   }, [focus, chars]);
 
@@ -85,7 +85,7 @@ export function Clock({
       <p
         ref={ref}
         data-focus={focus || undefined}
-        className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,28cqi),10rem)] leading-none"
+        className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,26cqi,30dvh),20rem)] leading-none"
       >
         <span className="pulse block size-[0.22em] rounded-full bg-texto" />
       </p>
@@ -97,7 +97,7 @@ export function Clock({
       data-focus={focus || undefined}
       // Minutes or three decimals: smaller, so the grown number still fits a phone. cqi: the middle
       // column (App's main), so the widest time also fits between the stats and the empty column.
-      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,18cqi),8rem)]" : "text-[clamp(4rem,min(17vw,28cqi),10rem)]"}`}
+      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,17cqi,20dvh),16rem)]" : "text-[clamp(4rem,min(17vw,26cqi,30dvh),20rem)]"}`}
       aria-live={phase.k === "idle" ? "polite" : "off"}
     >
       {text}

@@ -266,7 +266,7 @@ describe("App", () => {
     expect(clock().className).toContain("--c-R");
   });
 
-  it("should send the number to the middle of the screen at 85% of its width when space is held", () => {
+  it("should send the number to the middle of the screen at 75% of its width when space is held", () => {
     // jsdom's window is 1024x768; the number sits at (100, 50), 200x100.
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
     render(<App />);
@@ -275,10 +275,8 @@ describe("App", () => {
     space("keyDown");
     expect(clock.style.getPropertyValue("--focus-x")).toBe("312px");
     expect(clock.style.getPropertyValue("--focus-y")).toBe("284px");
-    // 85% of 1024 / 200 = 4.35, 55% of 768 / 100 = 4.22: the height wins.
-    expect(Number(clock.style.getPropertyValue("--focus-k"))).toBeCloseTo(
-      4.224,
-    );
+    // 75% of 1024 / 200 = 3.84, 55% of 768 / 100 = 4.22: the width wins.
+    expect(Number(clock.style.getPropertyValue("--focus-k"))).toBeCloseTo(3.84);
   });
 
   it("should measure the number again when the running time reaches 10 s", async () => {
@@ -293,12 +291,12 @@ describe("App", () => {
           .querySelector<HTMLElement>(".clock")!
           .style.getPropertyValue("--focus-k"),
       );
-    expect(k()).toBeCloseTo((0.85 * 1024) / 200);
+    expect(k()).toBeCloseTo((0.75 * 1024) / 200);
     box.width = 250; // "10.00" is a character wider than "9.99"
     await wait(5_000);
-    expect(k()).toBeCloseTo((0.85 * 1024) / 200);
+    expect(k()).toBeCloseTo((0.75 * 1024) / 200);
     await wait(5_500);
-    expect(k()).toBeCloseTo((0.85 * 1024) / 250);
+    expect(k()).toBeCloseTo((0.75 * 1024) / 250);
   });
 
   it("should leave the number in place when the first press only arms the inspection", () => {

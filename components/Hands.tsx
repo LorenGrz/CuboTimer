@@ -14,13 +14,14 @@ function Hand({ flip = false }: { flip?: boolean }) {
   );
 }
 
-/** Two hands on the pad, like a stackmat. Their colour and size come from the phase (globals.css);
+/** Two hands on the pad, like a stackmat (App lifts the desktop cube by half their height). Their
+ * colour and size come from the phase (globals.css);
  * smaller on short phones, where a 7x7 scramble already fills the height. */
 export function Hands() {
   return (
     <svg
       viewBox="0 0 108 48"
-      className="hands h-11 w-auto max-lg:[@media(max-height:700px)]:h-7"
+      className="hands h-14 w-auto max-lg:[@media(max-height:700px)]:h-7 xl:h-16 2xl:h-20"
       aria-hidden
     >
       {/* Palms down, so the left hand has its thumb on the right. */}
