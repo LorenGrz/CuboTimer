@@ -2,7 +2,7 @@
 
 ## Overview
 
-A static, client-only Next.js page: one timer screen with two sheets (times and settings). State
+A static, client-only Next.js page: one timer screen with three sheets (times, settings and the notation guide). State
 is the settings and one list of solves per cube size, kept in localStorage. A hand-written service
 worker makes it work offline after the first visit (ADR 0009).
 

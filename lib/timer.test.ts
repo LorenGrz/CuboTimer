@@ -105,6 +105,15 @@ describe("timer with inspection", () => {
 });
 
 describe("cancel", () => {
+  it("should keep inspecting when a hold during inspection is cancelled", () => {
+    const out = step(
+      { k: "ready", inspect: 100 },
+      { type: "cancel", t: 5_000 },
+      inspecting,
+    );
+    expect(out).toEqual({ phase: { k: "inspect", start: 100 } });
+  });
+
   it("should go back to idle without a solve when cancelled", () => {
     const out = step(
       { k: "run", start: 0, penalty: "none" },

@@ -204,7 +204,7 @@ export function App() {
       data-phase={phase.k}
       onPointerDown={onPointerDown}
       onPointerUp={() => dispatch("release")}
-      // A cancelled touch goes back to rest, but never throws away a running solve.
+      // A cancelled touch steps back (to rest, or to the inspection), but never throws away a running solve.
       onPointerCancel={() => {
         if (phaseRef.current.k !== "run") dispatch("cancel");
       }}
@@ -269,6 +269,7 @@ export function App() {
               onClick={() => setScr(scramble(cube))}
               className="block w-full rounded-2xl px-2 py-1 transition-opacity hover:opacity-80 active:opacity-60"
             >
+              <span className="sr-only">Otro scramble: </span>
               <span
                 key={scr}
                 className={`rise block text-center font-mono leading-relaxed text-balance ${SCRAMBLE_SIZE[cube]}`}

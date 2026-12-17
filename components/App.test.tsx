@@ -174,7 +174,7 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver tiempos" }));
     const sheet = within(screen.getByRole("dialog", { name: "Tiempos" }));
     fireEvent.click(sheet.getByRole("button", { name: "Borrar todo" }));
-    expect(stored().solves?.["3"] ?? [{}, {}]).toHaveLength(2);
+    expect(stored().solves?.["3"]).toHaveLength(2);
     fireEvent.click(sheet.getByRole("button", { name: "¿Borrar todo?" }));
     expect(stored().solves?.["3"]).toHaveLength(0);
   });
@@ -222,7 +222,9 @@ describe("App", () => {
   it("should draw a new scramble when the scramble is tapped", () => {
     render(<App />);
     const before = scrambleText();
-    fireEvent.click(screen.getByRole("button", { name: before }));
+    fireEvent.click(
+      screen.getByRole("button", { name: `Otro scramble: ${before}` }),
+    );
     expect(scrambleText()).not.toBe(before);
   });
 
@@ -235,5 +237,52 @@ describe("App", () => {
     expect(
       sheet.getByRole("img", { name: "El cubo después de R'" }),
     ).toBeTruthy();
+  });
+
+  it("should turn the countdown orange at 8 s and red at 12 s when inspecting", async () => {
+    seed({ settings: { inspection: true } });
+    render(<App />);
+    space("keyDown");
+    space("keyUp");
+    const clock = () => screen.getByText(/^\d+$/, { selector: "p" });
+    expect(clock().className).not.toMatch(/--c-[LR]/);
+    await wait(8_500);
+    expect(clock().className).toContain("--c-L");
+    await wait(4_000);
+    expect(clock().className).toContain("--c-R");
+  });
+
+  it("should go back to rest when a touch is cancelled during a hold", () => {
+    render(<App />);
+    act(() => {
+      fireEvent.pointerDown(root(), { button: 0, pointerId: 1 });
+      fireEvent.pointerCancel(root(), { pointerId: 1 });
+    });
+    expect(phase()).toBe("idle");
+  });
+
+  it("should keep a running solve when a touch is cancelled", async () => {
+    render(<App />);
+    space("keyDown");
+    await wait(500);
+    space("keyUp");
+    act(() => {
+      fireEvent.pointerCancel(root(), { pointerId: 1 });
+    });
+    expect(phase()).toBe("run");
+  });
+
+  it("should still turn ready when the hold timer fires a hair early", async () => {
+    const now = performance.now.bind(performance);
+    const spy = vi.spyOn(performance, "now");
+    render(<App />);
+    space("keyDown");
+    // The first tick reads a clock one millisecond behind.
+    spy.mockImplementationOnce(() => now() - 1);
+    await wait(500);
+    expect(phase()).toBe("hold");
+    await wait(5);
+    expect(phase()).toBe("ready");
+    spy.mockRestore();
   });
 });

@@ -35,7 +35,12 @@ export function step(
   e: Event,
   cfg: Config,
 ): { phase: Phase; done?: { ms: number; penalty: Penalty } } {
-  if (e.type === "cancel") return { phase: IDLE };
+  if (e.type === "cancel") {
+    // Cancelling a hold during inspection keeps the inspection running; a second cancel ends it.
+    if ((phase.k === "hold" || phase.k === "ready") && phase.inspect !== null)
+      return { phase: { k: "inspect", start: phase.inspect } };
+    return { phase: IDLE };
+  }
   const holdFrom = (inspect: number | null): Phase =>
     cfg.hold === 0
       ? { k: "ready", inspect }
