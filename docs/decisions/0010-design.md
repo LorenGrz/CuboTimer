@@ -39,8 +39,11 @@ number while it runs, and everything back on stop, all animated.
   number (lifted by half of `--hands` plus the gaps and chips under it). The clock is capped by the
   middle column's width (28cqi, 26cqi from `xl` for some air from the cross; minutes or three decimals 23, 20 or 17cqi by length) and, on desktop only,
   by 30% of the screen height up to 20rem; phones keep their old size. The scramble is a step
-  smaller at `lg`, where the middle is narrowest, and a step bigger at `2xl`. `--hands` is 56px,
-  64px at `xl`, 80px at `2xl`, and 28px on phones under 700px tall.
+  smaller at `lg`, where the middle is narrowest, and a step bigger at `2xl`. `--hands` is 56px on
+  phones (28px under 700px tall); on desktop it is twice that to fill the space under the number
+  (112px, 128px at `xl`, 160px at `2xl`), giving way to the height first (25dvh − 4.5rem, so 160px from about 930px tall, never under
+  56px) so a 7x7 still fits a short laptop without shrinking the number. The gap above and below the
+  hands (`--stack`) grows with the height the same way, from 20px to 32px.
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
   AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
   in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no

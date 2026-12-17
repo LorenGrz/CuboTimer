@@ -225,7 +225,7 @@ export function App() {
     >
       {/* Desktop: the stats on the left and the cube on the right, in two tracks of the same --side width,
           keep the clock in the middle of the screen. */}
-      <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 xl:[--gap:2.5rem] xl:[--hands:4rem] 2xl:[--hands:5rem]">
+      <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--stack:1.25rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 lg:[--hands-max:7rem] lg:[--hands:clamp(3.5rem,25dvh-4.5rem,var(--hands-max))] lg:[--stack:clamp(1.25rem,5dvh-1rem,2rem)] xl:[--gap:2.5rem] xl:[--hands-max:8rem] 2xl:[--hands-max:10rem]">
         <aside
           data-no-pad
           className="chrome hidden flex-col gap-6 overflow-y-auto py-6 select-text lg:flex"
@@ -295,12 +295,12 @@ export function App() {
 
           <div className="relative grid flex-1 place-items-center">
             {/* Desktop: the cube sits in the right track (one --gap past main), level with the number:
-                lifted by half of what sits under it (--hands, two gap-5 and the h-9 chips: 4.75rem). */}
+                lifted by half of what sits under it (--hands, two --stack gaps and the h-9 chips). */}
             <Net
               net={net}
-              className="chrome absolute top-[calc(50%-(var(--hands)+4.75rem)/2)] left-full ml-(--gap) hidden w-(--side) -translate-y-1/2 lg:block"
+              className="chrome absolute top-[calc(50%-(var(--hands)+2*var(--stack)+2.25rem)/2)] left-full ml-(--gap) hidden w-(--side) -translate-y-1/2 lg:block"
             />
-            <div className="flex flex-col items-center gap-5">
+            <div className="flex flex-col items-center gap-(--stack)">
               <Clock
                 phase={phase}
                 last={last}
