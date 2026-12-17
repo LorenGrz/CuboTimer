@@ -316,7 +316,8 @@ export function App() {
               />
             </div>
           </footer>
-          {/* Bottom right of the screen: last line on a phone, the corner of the empty column on desktop. */}
+          {/* Bottom right of the screen: last line on a phone, the screen corner on desktop (its bottom matches
+          the container's bottom padding). */}
           <p className="chrome pt-3 text-right text-[10px] tracking-wide text-apagado lg:absolute lg:right-8 lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))] lg:pt-0">
             by LorenGrz
           </p>
