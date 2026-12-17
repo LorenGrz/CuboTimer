@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { effective, format, type Solve } from "@/lib/stats";
 import type { Phase } from "@/lib/timer";
 
@@ -42,15 +42,59 @@ export function Clock({
     text = format(0, decimals);
   }
 
-  if (phase.k === "run" && !showRunning)
+  const ref = useRef<HTMLParagraphElement>(null);
+  // Timing (inspection, hold, run): big and centred (data-focus, read by globals.css). Arming the
+  // inspection and stopping are not.
+  const focus =
+    phase.k === "inspect" ||
+    phase.k === "hold" ||
+    phase.k === "ready" ||
+    phase.k === "run";
+  const hidden = phase.k === "run" && !showRunning;
+  const chars = hidden ? 0 : text.length;
+  // Outside system: the layout box and the viewport. While timing the number flies to the middle of the
+  // screen and grows to 85% of its width (55% of its height at most), measured again when the number of
+  // characters changes; globals.css reads the variables. The hidden-time dot keeps the last values.
+  // shortcut: a resize mid-solve keeps the old values, fine until someone resizes while timing.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!focus || !el || chars === 0) return;
+    let x = 0;
+    let y = 0;
+    // Layout offsets ignore transforms, so this is where the number sits at rest.
+    for (
+      let n: HTMLElement | null = el;
+      n;
+      n = n.offsetParent as HTMLElement | null
+    ) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    el.style.setProperty("--focus-x", `${innerWidth / 2 - x - w / 2}px`);
+    el.style.setProperty("--focus-y", `${innerHeight / 2 - y - h / 2}px`);
+    el.style.setProperty(
+      "--focus-k",
+      String(Math.min((0.85 * innerWidth) / w, (0.55 * innerHeight) / h)),
+    );
+  }, [focus, chars]);
+
+  if (hidden)
     return (
-      <div className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,28cqi),10rem)] leading-none">
+      <p
+        ref={ref}
+        data-focus={focus || undefined}
+        className="clock grid h-[1em] place-items-center font-mono text-[clamp(4rem,min(17vw,28cqi),10rem)] leading-none"
+      >
         <span className="pulse block size-[0.22em] rounded-full bg-texto" />
-      </div>
+      </p>
     );
 
   return (
     <p
+      ref={ref}
+      data-focus={focus || undefined}
       // Minutes or three decimals: smaller, so the grown number still fits a phone. cqi: the middle
       // column (App's main), so the widest time also fits between the stats and the empty column.
       className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${text.length > 5 ? "text-[clamp(3rem,min(11vw,18cqi),8rem)]" : "text-[clamp(4rem,min(17vw,28cqi),10rem)]"}`}

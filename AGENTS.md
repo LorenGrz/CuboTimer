@@ -114,8 +114,8 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 - Pure logic lives in `lib/` (no React, fully unit-tested); UI in `components/`; `app/` only wires the page.
 - The app is client-only (`components/AppLoader.tsx` uses `dynamic(..., { ssr: false })`): it reads `localStorage` on first render.
 - The timer is a pure state machine (`lib/timer.ts` `step`). `App` keeps the current phase in a ref too, because a key and a pointer event can arrive before React re-renders; timers (hold, inspection warnings) start in the event handler that enters the phase.
-- The focus mode is CSS only: `App` sets `data-phase` on its root and `app/globals.css` fades `.chrome`, grows `.clock` and `.hands`. No animation library.
-- `useEffect` only for outside systems (window keys, the service worker, `<html data-theme>`, the wake lock, animation frames in `Clock`).
+- The focus mode is CSS plus one measurement: `App` sets `data-phase` on its root and `app/globals.css` fades `.chrome` and the hands; `Clock` measures the number at rest and sets `--focus-x/y/k` on it, which send it to the middle of the screen at 85% of its width while timing (inspection, hold, run); arming the inspection and stopping leave it in place. No animation library.
+- `useEffect` only for outside systems (window keys, the service worker, `<html data-theme>`, the wake lock, animation frames and the layout measurement in `Clock`).
 - Little text by design (ADR 0010): no hints or explanations; state reads through colour, size and motion.
 - localStorage is an untrusted boundary: `lib/storage.ts` `parseSaved` narrows it.
 

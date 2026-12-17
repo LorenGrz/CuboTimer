@@ -83,8 +83,8 @@ body {
 }
 
 /* ---------- The timer's focus mode ----------
-   App sets data-phase on its root. Holding: everything but the number and the hands fades away,
-   and both grow. Running: the hands leave too. Stopping brings it all back. */
+   App sets data-phase on its root. Pressing fades everything but the number away; while timing the
+   number flies to the middle of the screen and grows. Stopping brings it all back. */
 .chrome {
   transition:
     opacity 320ms var(--ease-out-soft),
@@ -116,18 +116,15 @@ body {
 
 .clock {
   transition:
-    scale 420ms var(--ease-out-soft),
+    scale 520ms var(--ease-out-soft),
+    translate 520ms var(--ease-out-soft),
     color 160ms linear;
   font-variant-numeric: tabular-nums;
 }
-[data-phase="hold"] .clock,
-[data-phase="ready"] .clock,
-[data-phase="inspect"] .clock {
-  scale: 1.45;
-}
-[data-phase="run"] .clock,
-[data-phase="done"] .clock {
-  scale: 1.7;
+/* While timing the number flies to the middle of the screen and grows; Clock measures --focus-*. */
+.clock[data-focus] {
+  translate: var(--focus-x, 0) var(--focus-y, 0);
+  scale: var(--focus-k, 1.7);
 }
 [data-phase="hold"] .clock {
   color: var(--c-R);
@@ -139,27 +136,17 @@ body {
 .hands {
   color: var(--apagado);
   transition:
-    scale 420ms var(--ease-out-soft),
-    opacity 260ms var(--ease-out-soft),
-    translate 420ms var(--ease-out-soft),
-    color 160ms linear;
+    scale 320ms var(--ease-out-soft),
+    opacity 260ms var(--ease-out-soft);
 }
+/* Pressing leaves only the number: its red and green say when to release. */
+[data-phase="armed"] .hands,
+[data-phase="inspect"] .hands,
 [data-phase="hold"] .hands,
-[data-phase="ready"] .hands {
-  scale: 1.8;
-  translate: 0 36px;
-}
-[data-phase="hold"] .hands {
-  color: var(--c-R);
-}
-[data-phase="ready"] .hands {
-  color: var(--c-F);
-}
-[data-phase="run"] .hands,
-[data-phase="done"] .hands {
+[data-phase="ready"] .hands,
+[data-phase="run"] .hands {
   opacity: 0;
-  scale: 2.2;
-  translate: 0 56px;
+  scale: 0.8;
 }
 
 /* Hidden running time: a slow pulse says it is still counting. */
