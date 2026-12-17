@@ -147,7 +147,7 @@ body {
 [data-phase="hold"] .hands,
 [data-phase="ready"] .hands {
   scale: 1.8;
-  translate: 0 28px;
+  translate: 0 36px;
 }
 [data-phase="hold"] .hands {
   color: var(--c-R);
@@ -159,7 +159,7 @@ body {
 [data-phase="done"] .hands {
   opacity: 0;
   scale: 2.2;
-  translate: 0 48px;
+  translate: 0 56px;
 }
 
 /* Hidden running time: a slow pulse says it is still counting. */

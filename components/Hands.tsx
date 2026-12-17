@@ -14,10 +14,15 @@ function Hand({ flip = false }: { flip?: boolean }) {
   );
 }
 
-/** Two hands on the pad, like a stackmat. Their colour and size come from the phase (globals.css). */
+/** Two hands on the pad, like a stackmat. Their colour and size come from the phase (globals.css);
+ * smaller on short screens, where a 7x7 scramble already fills the height. */
 export function Hands() {
   return (
-    <svg viewBox="0 0 108 48" className="hands h-7 w-auto" aria-hidden>
+    <svg
+      viewBox="0 0 108 48"
+      className="hands h-11 w-auto [@media(max-height:700px)]:h-7"
+      aria-hidden
+    >
       {/* Palms down, so the left hand has its thumb on the right. */}
       <Hand flip />
       <g transform="translate(60 0)">
