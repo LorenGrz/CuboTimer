@@ -25,10 +25,10 @@ number while it runs, and everything back on stop, all animated.
   under the number say "press here" at rest and fade out when pressed; the number turns red while
   held and green when the hold time is reached.
 - Focus mode in CSS with one measurement: `data-phase` on the root; `.chrome` fades and blurs out
-  and, out of rest, the number flies to the middle of the screen and grows to 85% of its width (55%
+  and, while timing (inspection, hold, run), the number flies to the middle of the screen and grows to 85% of its width (55%
   of its height at most). `Clock` measures where the number sits at rest and sets `--focus-x`,
-  `--focus-y` and `--focus-k` on the root (again when the number of characters changes, so 10.00
-  still fits); stopping takes it back with the same transition. Reduced motion turns transitions
+  `--focus-y` and `--focus-k` on the number (again when the number of characters changes, so 10.00
+  still fits); stopping takes it back at once with the same transition. Reduced motion turns transitions
   off.
 - Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
   in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small in the
