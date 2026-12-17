@@ -1,0 +1,31 @@
+{
+  "base": {
+    "version": "0.1.0",
+    "sha": "ccb0a18"
+  },
+  "stacks": [
+    "next"
+  ],
+  "packs": [
+    "frontend-ui",
+    "run-app",
+    "workflow"
+  ],
+  "org": null,
+  "installed": {
+    "skills": [
+      "run-app",
+      "ui-builder",
+      "ui-review",
+      "vitest-rtl"
+    ],
+    "commands": [
+      "pr-message.md",
+      "ship-pr.md",
+      "smart-commit.md",
+      "smart-compact.md",
+      "ui-build.md",
+      "ui-review.md"
+    ]
+  }
+}

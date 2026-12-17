@@ -1,0 +1,35 @@
+{
+  "name": "Anotador de truco",
+  "short_name": "Truco",
+  "description": "Anotador de truco con fósforos, a 15 o a 30. Anda sin internet.",
+  "lang": "es",
+  "start_url": "/AnotadorTruco/",
+  "scope": "/AnotadorTruco/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#211812",
+  "theme_color": "#211812",
+  "icons": [
+    {
+      "src": "/AnotadorTruco/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/AnotadorTruco/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/AnotadorTruco/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/AnotadorTruco/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

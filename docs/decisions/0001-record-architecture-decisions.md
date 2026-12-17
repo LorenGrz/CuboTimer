@@ -1,0 +1,30 @@
+# 0001. Record architecture decisions
+
+## Status
+
+Accepted
+
+## Date
+
+2026-12-17
+
+## Context
+
+A new agent session or a human picking this project back up needs to know _why_ the codebase is shaped the way it is. Code, `AGENTS.md` and `docs/architecture.md` describe the current state; rejected trade-offs disappear unless something records them, and a later session may silently reverse a settled decision.
+
+## Decision
+
+Record every decision with a real trade-off as an Architecture Decision Record (ADR) under `docs/decisions/`, one file per decision, numbered sequentially starting at `0001` (this file). Start a new ADR from `docs/decisions/0000-template.md`.
+
+A spec and its tickets (`.scratch/<slug>/`, gitignored, never committed) describe _what_ to build and _how_, and exist only while that work runs. An ADR records _why_ one approach was chosen over its alternatives and outlives the spec; whatever the spec decided that must last goes into an ADR before the merge that finishes the work.
+
+Routine implementation choices need no ADR. Write one for architecture, a library or service choice that's expensive to reverse, a data model shape, a security trade-off, or anything a future session might second-guess or redo.
+
+## Alternatives considered
+
+- **No decision log, rely on git history** — rejected: reconstructing intent from diffs is slow and lossy, and an agent reading the repo has no reason to look there.
+- **A wiki or doc outside the repo** — rejected: drifts from the code and isn't visible to an agent that only reads the repo.
+
+## Consequences
+
+One small file per non-trivial decision, cheaper than re-litigating it. Revisit if the project adopts a dedicated decision-tracking tool.
