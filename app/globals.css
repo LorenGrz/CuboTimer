@@ -150,7 +150,7 @@ body {
     opacity 260ms var(--ease-out-soft),
     color 160ms linear;
 }
-/* Held, the hands turn red and green with the number; once timing only the number stays. */
+/* Held, the hands turn red and green with the number; arming the inspection and timing fade them. */
 [data-phase="hold"] .hands {
   color: var(--c-R);
 }
