@@ -87,6 +87,18 @@ export function StatsTable({
   );
 }
 
+// SolveActions sizes: in the times list, and under the hands, where the row is --chips tall (set by App).
+const SMALL = {
+  chip: "h-10 min-w-11 px-3 text-xs",
+  close: "size-10",
+  icon: "size-4",
+};
+const BIG = {
+  chip: "h-(--chips) min-w-14 px-4 text-sm lg:min-w-20 lg:px-6 lg:text-lg",
+  close: "size-(--chips)",
+  icon: "size-5 lg:size-7",
+};
+
 /** +2, DNF and delete for one solve; the active penalty is highlighted, a second tap removes it. */
 export function SolveActions({
   solve,
@@ -97,14 +109,12 @@ export function SolveActions({
   solve: Solve;
   onPenalty: (p: Penalty) => void;
   onDelete: () => void;
-  /** Under the hands: as tall as --chips (set by App per screen), with type to match. */
+  /** Under the hands: the BIG sizes. */
   big?: boolean;
 }) {
   const toggle = (p: Penalty) => onPenalty(solve.penalty === p ? "none" : p);
-  const size = big
-    ? "h-(--chips) min-w-14 px-4 text-sm lg:min-w-20 lg:px-6 lg:text-lg"
-    : "h-10 min-w-11 px-3 text-xs";
-  const chip = `${size} rounded-full font-mono transition-colors hover:text-texto aria-pressed:bg-texto aria-pressed:text-fondo`;
+  const size = big ? BIG : SMALL;
+  const chip = `${size.chip} rounded-full font-mono transition-colors hover:text-texto aria-pressed:bg-texto aria-pressed:text-fondo`;
   return (
     <div className="flex items-center gap-1 text-apagado">
       <button
@@ -127,11 +137,11 @@ export function SolveActions({
         type="button"
         aria-label="Borrar tiempo"
         onClick={onDelete}
-        className={`grid place-items-center rounded-full transition-colors hover:text-texto ${big ? "size-(--chips)" : "size-10"}`}
+        className={`grid place-items-center rounded-full transition-colors hover:text-texto ${size.close}`}
       >
         <svg
           viewBox="0 0 24 24"
-          className={big ? "size-5 lg:size-7" : "size-4"}
+          className={size.icon}
           fill="none"
           stroke="currentColor"
           strokeWidth={1.8}
