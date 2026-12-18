@@ -21,8 +21,8 @@ number while it runs, and everything back on stop, all animated.
   colour on screen. Red and green (the R and F stickers) double as "holding" and "let go".
 - Martian Mono for the number and the scramble (tabular, readable moves), Instrument Sans for the
   few labels.
-- No explanatory text: state shows through colour, size and motion. Two hands (stackmat-like SVG)
-  under the number say "press here" at rest and fade out when pressed; the number turns red while
+- No explanatory text: state shows through colour, size and motion. Two hands (the flat hands of
+  MecanografiaGame, in one colour) under the number say "press here" at rest and fade out when pressed; the number turns red while
   held and green when the hold time is reached.
 - Focus mode in CSS with one measurement: `data-phase` on the root; `.chrome` fades and blurs out
   and, while timing (inspection, hold, run), the number flies to the middle of the screen and grows to 75% of its width (55%
@@ -41,9 +41,11 @@ number while it runs, and everything back on stop, all animated.
   by 30% of the screen height up to 20rem; phones keep their old size. The scramble is a step
   smaller at `lg`, where the middle is narrowest, and a step bigger at `2xl`. `--hands` is 56px on
   phones (28px under 700px tall); on desktop it is twice that to fill the space under the number
-  (112px, 128px at `xl`, 160px at `2xl`), giving way to the height first (25dvh − 4.5rem, so 160px from about 930px tall, never under
+  (112px, 128px at `xl`, 160px at `2xl`), giving way to the height first (30dvh − 7rem, so 160px from about 910px tall, never under
   56px) so a 7x7 still fits a short laptop without shrinking the number. The gap above and below the
-  hands (`--stack`) grows with the height the same way, from 20px to 32px.
+  hands (`--stack`) grows with the height the same way, from 20px to 32px. The +2, DNF and delete chips
+  shown under the hands right after a solve are `--chips` tall: 44px on phones, on desktop 6dvh between
+  44px and 56px with bigger type.
 - Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
   AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
   in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no

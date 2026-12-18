@@ -92,14 +92,19 @@ export function SolveActions({
   solve,
   onPenalty,
   onDelete,
+  big = false,
 }: {
   solve: Solve;
   onPenalty: (p: Penalty) => void;
   onDelete: () => void;
+  /** Under the hands: as tall as --chips (set by App per screen), with type to match. */
+  big?: boolean;
 }) {
   const toggle = (p: Penalty) => onPenalty(solve.penalty === p ? "none" : p);
-  const chip =
-    "h-10 min-w-11 rounded-full px-3 font-mono text-xs transition-colors hover:text-texto aria-pressed:bg-texto aria-pressed:text-fondo";
+  const size = big
+    ? "h-(--chips) min-w-14 px-4 text-sm lg:min-w-20 lg:px-6 lg:text-lg"
+    : "h-10 min-w-11 px-3 text-xs";
+  const chip = `${size} rounded-full font-mono transition-colors hover:text-texto aria-pressed:bg-texto aria-pressed:text-fondo`;
   return (
     <div className="flex items-center gap-1 text-apagado">
       <button
@@ -122,11 +127,11 @@ export function SolveActions({
         type="button"
         aria-label="Borrar tiempo"
         onClick={onDelete}
-        className="grid size-10 place-items-center rounded-full transition-colors hover:text-texto"
+        className={`grid place-items-center rounded-full transition-colors hover:text-texto ${big ? "size-(--chips)" : "size-10"}`}
       >
         <svg
           viewBox="0 0 24 24"
-          className="size-4"
+          className={big ? "size-5 lg:size-7" : "size-4"}
           fill="none"
           stroke="currentColor"
           strokeWidth={1.8}
