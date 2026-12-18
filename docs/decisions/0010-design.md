@@ -36,7 +36,7 @@ number while it runs, and everything back on stop, all animated.
   width (14rem to 21rem, 20vw, so the cross is at least its old 256px from 1280px; the app up to
   1800px, `max-w-app`) keep the number in the middle of the screen: the stats table and the list on
   the left, top-aligned, at their usual size so the times fit; the cross on the right, tall (B under D,
-  half a turn round, so three faces fill the track and each is a third bigger), level with the
+  half a turn round, so three faces fill the track and each is a third bigger; at most 80dvh tall), level with the
   number (lifted by half of `--hands` plus the gaps and chips under it). The clock is capped by the
   middle column's width (28cqi, 26cqi from `xl` for some air from the cross; minutes or three decimals 23, 20 or 17cqi by length) and, on desktop only,
   by 30% of the screen height up to 20rem; phones keep their old size. The scramble is a step

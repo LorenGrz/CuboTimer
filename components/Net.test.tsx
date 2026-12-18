@@ -14,14 +14,23 @@ const marked = () => {
   return net;
 };
 
+// B's square in viewBox units (30 per face, 2 between faces): right of R when wide, under D when tall.
+const backSquare = (tall: boolean): [number, number] =>
+  tall ? [32, 96] : [96, 32];
+
 const whiteOnBack = (tall: boolean) => {
   const { container } = render(<Net net={marked()} tall={tall} />);
-  // U's own four stickers come first; the fifth white one is the mark on B.
-  const white = [...container.querySelectorAll('rect[fill="var(--c-U)"]')];
-  const rect = white[4]!;
+  const [bx, by] = backSquare(tall);
+  const [rect] = [
+    ...container.querySelectorAll('rect[fill="var(--c-U)"]'),
+  ].filter((r) => {
+    const x = Number(r.getAttribute("x"));
+    const y = Number(r.getAttribute("y"));
+    return x >= bx && x < bx + 30 && y >= by && y < by + 30;
+  });
   return {
-    x: Number(rect.getAttribute("x")),
-    y: Number(rect.getAttribute("y")),
+    x: Number(rect!.getAttribute("x")),
+    y: Number(rect!.getAttribute("y")),
     viewBox: container.querySelector("svg")!.getAttribute("viewBox"),
   };
 };

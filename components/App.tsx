@@ -295,7 +295,11 @@ export function App() {
 
           <div className="relative grid flex-1 place-items-center">
             {/* Desktop: the cube sits in the right track (one --gap past main), level with the number:
-                lifted by half of what sits under it (--hands, two --stack gaps and the --chips row). */}
+                lifted by half of what sits under it (--hands, two --stack gaps and the --chips row). Tall (3 faces
+                wide) to fill the track, at most 80% of the screen height.
+                shortcut: the cap reads the screen, not the number's level; under about 600px tall a 7x7 pushes
+                the number low enough for the cross to leave the bottom, where the middle column already
+                overflows. Upgrade if desktop windows that short matter. */}
             <Net
               net={net}
               tall
