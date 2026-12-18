@@ -29,9 +29,11 @@ worker makes it work offline after the first visit (ADR 0009).
   never in `inspect` or `run`.
 - Inspection (off by default): the first press and release start a 15 s count; the hold works as
   above; the penalty comes from the time between the start of inspection and the release.
-- Focus mode: `data-phase` on `App`'s root; `app/globals.css` fades `.chrome` and the hands, and
-  moves `.clock` to the middle of the screen at 75% of its width with the `--focus-x/y/k` that
-  `Clock` measures.
+- Focus mode: `data-phase` on `App`'s root; `app/globals.css` fades `.chrome`, paints the hands red
+  and green while held and fades them once timing. `Clock` wraps the number and the hands in one
+  `.pad` and measures it: held, the pad goes to the middle of the screen with the number at 65% of
+  its width (`--hold-x/y/k`); timing, at 75% (`--focus-x/y/k`), scaled round the number's centre
+  (`--focus-o`).
 - Cube picture: `apply(solved(n), scramble)` rotates the stickers of each move's layers; `Net`
   draws the six faces as a cross.
 

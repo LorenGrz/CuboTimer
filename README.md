@@ -8,7 +8,7 @@ Live: https://lorengrz.github.io/CuboTimer/
 
 ## What it does
 
-- Hold space (or the screen): everything else and the two hands fade, the number grows red, then
+- Hold space (or the screen): everything else fades, the number and the two hands grow red, then
   green when you can let go. Running, only the number stays; stopping brings the rest back.
 - Random-move scrambles for 2x2 to 7x7 in WCA notation (tap one for another), with the scrambled
   cube shown as a cross, and a notation guide behind the book icon.
