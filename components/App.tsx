@@ -298,7 +298,8 @@ export function App() {
                 lifted by half of what sits under it (--hands, two --stack gaps and the --chips row). */}
             <Net
               net={net}
-              className="chrome absolute top-[calc(50%-(var(--hands)+2*var(--stack)+var(--chips))/2)] left-full ml-(--gap) hidden w-(--side) -translate-y-1/2 lg:block"
+              tall
+              className="chrome absolute max-h-[80dvh] top-[calc(50%-(var(--hands)+2*var(--stack)+var(--chips))/2)] left-full ml-(--gap) hidden w-(--side) -translate-y-1/2 lg:block"
             />
             <div className="flex flex-col items-center gap-(--stack)">
               <Clock

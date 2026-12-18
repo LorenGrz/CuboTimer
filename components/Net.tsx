@@ -1,7 +1,7 @@
 import type { Face, Net as NetT } from "@/lib/cube";
 
 // Where each face sits in the unfolded cross, in face units: U on top of F, L F R B in a row, D under F.
-const SPOT: Record<Face, [number, number]> = {
+const WIDE: Record<Face, [number, number]> = {
   U: [1, 0],
   L: [0, 1],
   F: [1, 1],
@@ -9,39 +9,46 @@ const SPOT: Record<Face, [number, number]> = {
   B: [3, 1],
   D: [1, 2],
 };
+// Tall cross: B under D instead of right of R, turned half a turn so its bottom row meets D's.
+const TALL: Record<Face, [number, number]> = { ...WIDE, B: [1, 3] };
 
 const FACE = 30; // viewBox units per face
 const GAP = 2;
 
-/** The scrambled cube unfolded in a cross, WCA colours, one SVG. */
+/** The scrambled cube unfolded in a cross, WCA colours, one SVG: 4 faces wide, or 3 wide and 4 tall. */
 export function Net({
   net,
+  tall = false,
   label = "Caras del cubo mezclado",
   className = "",
 }: {
   net: NetT;
+  tall?: boolean;
   label?: string;
   className?: string;
 }) {
   const n = net.U.length;
   const cell = FACE / n;
+  const spot = tall ? TALL : WIDE;
+  const [cols, rows] = tall ? [3, 4] : [4, 3];
   return (
     <svg
-      viewBox={`0 0 ${4 * FACE + 3 * GAP} ${3 * FACE + 2 * GAP}`}
+      viewBox={`0 0 ${cols * FACE + (cols - 1) * GAP} ${rows * FACE + (rows - 1) * GAP}`}
       className={className}
       role="img"
       aria-label={label}
     >
-      {(Object.keys(SPOT) as Face[]).map((face) => {
-        const [fx, fy] = SPOT[face];
+      {(Object.keys(spot) as Face[]).map((face) => {
+        const [fx, fy] = spot[face];
         const ox = fx * (FACE + GAP);
         const oy = fy * (FACE + GAP);
+        const turned = tall && face === "B";
         return net[face].map((row, r) =>
           row.map((color, c) => (
             <rect
               key={`${face}${r}${c}`}
-              x={ox + c * cell + 0.35}
-              y={oy + r * cell + 0.35}
+              x={ox + (turned ? n - 1 - c : c) * cell + 0.35}
+              y={oy + (turned ? n - 1 - r : r) * cell + 0.35}
               width={cell - 0.7}
               height={cell - 0.7}
               rx={cell * 0.18}
