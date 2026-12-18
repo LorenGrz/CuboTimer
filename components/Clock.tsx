@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { effective, format, type Solve } from "@/lib/stats";
 import type { Phase } from "@/lib/timer";
 
@@ -19,17 +25,20 @@ function size(chars: number) {
   return chars === 7 ? LONG_7 : LONG_8;
 }
 
-/** The big number: the last result at rest, the inspection countdown, or the running time. */
+/** The big number: the last result at rest, the inspection countdown, or the running time; with what sits
+ * under it (the hands) in one stage that moves and grows as one while held. */
 export function Clock({
   phase,
   last,
   decimals,
   showRunning,
+  children,
 }: {
   phase: Phase;
   last: Solve | undefined;
   decimals: 2 | 3;
   showRunning: boolean;
+  children?: ReactNode;
 }) {
   const inspectFrom =
     phase.k === "inspect"
@@ -60,22 +69,28 @@ export function Clock({
   }
 
   const ref = useRef<HTMLParagraphElement>(null);
-  // Timing (inspection, hold, run): big and centred (data-focus, read by globals.css). Arming the
-  // inspection and stopping are not.
-  const focus =
-    phase.k === "inspect" ||
-    phase.k === "hold" ||
-    phase.k === "ready" ||
-    phase.k === "run";
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Held (hold, ready): the number and the hands, centred together, the number at 65% of the width. Timing
+  // (inspection, run): the number alone, centred at 75%. Arming the inspection and stopping stay in place.
+  // Read by globals.css through data-focus.
+  const mode =
+    phase.k === "hold" || phase.k === "ready"
+      ? "hold"
+      : phase.k === "inspect" || phase.k === "run"
+        ? "time"
+        : undefined;
+  const focus = mode !== undefined;
   const hidden = phase.k === "run" && !showRunning;
   const chars = hidden ? 0 : text.length;
-  // Outside system: the layout box and the viewport. While timing the number flies to the middle of the
-  // screen and grows to 75% of its width (55% of its height at most), measured again when the number of
-  // characters changes; globals.css reads the variables. The hidden-time dot keeps the last values.
+  // Outside system: the layout box and the viewport. Both targets are measured at once (a hold during the
+  // inspection goes from one to the other), again when the number of characters changes; the stage scales
+  // round the number's centre, so the hands keep their place under it. The hidden-time dot keeps the last
+  // values.
   // shortcut: a resize mid-solve keeps the old values, fine until someone resizes while timing.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!focus || !el || chars === 0) return;
+    const stage = stageRef.current;
+    if (!focus || !el || !stage || chars === 0) return;
     let x = 0;
     let y = 0;
     // Layout offsets ignore transforms, so this is where the number sits at rest.
@@ -89,34 +104,48 @@ export function Clock({
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    el.style.setProperty("--focus-x", `${innerWidth / 2 - x - w / 2}px`);
-    el.style.setProperty("--focus-y", `${innerHeight / 2 - y - h / 2}px`);
-    el.style.setProperty(
-      "--focus-k",
-      String(Math.min((0.75 * innerWidth) / w, (0.55 * innerHeight) / h)),
+    // How far the stage's centre sits under the number's (the gap and the hands).
+    const below = (stage.offsetHeight - h) / 2;
+    const dx = `${innerWidth / 2 - x - w / 2}px`;
+    const dy = innerHeight / 2 - y - h / 2;
+    const time = Math.min((0.75 * innerWidth) / w, (0.55 * innerHeight) / h);
+    const hold = Math.min(
+      (0.65 * innerWidth) / w,
+      (0.85 * innerHeight) / stage.offsetHeight,
     );
+    const set = (k: string, v: string) => stage.style.setProperty(k, v);
+    set("--stage-o", `${h / 2}px`);
+    set("--stage-x", dx);
+    set("--time-y", `${dy}px`);
+    set("--time-k", String(time));
+    set("--hold-y", `${dy - hold * below}px`);
+    set("--hold-k", String(hold));
   }, [focus, chars]);
 
-  if (hidden)
-    return (
-      <p
-        ref={ref}
-        data-focus={focus || undefined}
-        className={`clock grid h-[1em] place-items-center font-mono leading-none ${BIG}`}
-      >
-        <span className="pulse block size-[0.22em] rounded-full bg-texto" />
-      </p>
-    );
-
   return (
-    <p
-      ref={ref}
-      data-focus={focus || undefined}
-      className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${size(text.length)}`}
-      aria-live={phase.k === "idle" ? "polite" : "off"}
+    <div
+      ref={stageRef}
+      data-focus={mode}
+      className="stage flex flex-col items-center gap-(--stack)"
     >
-      {text}
-    </p>
+      {hidden ? (
+        <p
+          ref={ref}
+          className={`clock grid h-[1em] place-items-center font-mono leading-none ${BIG}`}
+        >
+          <span className="pulse block size-[0.22em] rounded-full bg-texto" />
+        </p>
+      ) : (
+        <p
+          ref={ref}
+          className={`clock font-mono leading-none font-medium tracking-tight ${warn} ${size(text.length)}`}
+          aria-live={phase.k === "idle" ? "polite" : "off"}
+        >
+          {text}
+        </p>
+      )}
+      {children}
+    </div>
   );
 }
 

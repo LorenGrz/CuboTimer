@@ -311,8 +311,9 @@ export function App() {
                 last={last}
                 decimals={settings.decimals}
                 showRunning={settings.showRunning}
-              />
-              <Hands />
+              >
+                <Hands />
+              </Clock>
               <div className="chrome h-(--chips)">
                 {fresh && last && idle && (
                   <SolveActions

@@ -32,8 +32,10 @@ class FakePointerEvent extends MouseEvent {
 window.PointerEvent = FakePointerEvent as unknown as typeof PointerEvent;
 Element.prototype.setPointerCapture = () => {};
 
-// jsdom has no layout either: every element's box comes from here (jsdom's own answer is 0).
+// jsdom has no layout either: every element's box comes from here (jsdom's own answer is 0), except the
+// height of the number-and-hands stage when stageHeight is set.
 const box = { left: 0, top: 0, width: 0, height: 0 };
+let stageHeight: number | null = null;
 for (const [prop, key] of [
   ["offsetLeft", "left"],
   ["offsetTop", "top"],
@@ -42,8 +44,17 @@ for (const [prop, key] of [
 ] as const)
   Object.defineProperty(HTMLElement.prototype, prop, {
     configurable: true,
-    get: () => box[key],
+    get(this: HTMLElement) {
+      if (
+        key === "height" &&
+        stageHeight !== null &&
+        this.classList.contains("stage")
+      )
+        return stageHeight;
+      return box[key];
+    },
   });
+const stage = () => document.querySelector<HTMLElement>(".stage")!;
 
 const seed = (saved: object) =>
   localStorage.setItem("cubotimer:v1", JSON.stringify(saved));
@@ -266,17 +277,72 @@ describe("App", () => {
     expect(clock().className).toContain("--c-R");
   });
 
-  it("should send the number to the middle of the screen at 75% of its width when space is held", () => {
+  it("should send the number to the middle of the screen at 75% of its width when running", async () => {
     // jsdom's window is 1024x768; the number sits at (100, 50), 200x100.
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
     render(<App />);
-    const clock = document.querySelector<HTMLElement>(".clock")!;
-    expect(clock.style.getPropertyValue("--focus-k")).toBe("");
+    expect(stage().style.getPropertyValue("--time-k")).toBe("");
     space("keyDown");
-    expect(clock.style.getPropertyValue("--focus-x")).toBe("312px");
-    expect(clock.style.getPropertyValue("--focus-y")).toBe("284px");
+    await wait(500);
+    space("keyUp");
+    expect(phase()).toBe("run");
+    expect(stage().dataset.focus).toBe("time");
+    expect(stage().style.getPropertyValue("--stage-x")).toBe("312px");
+    expect(stage().style.getPropertyValue("--time-y")).toBe("284px");
     // 75% of 1024 / 200 = 3.84, 55% of 768 / 100 = 4.22: the width wins.
-    expect(Number(clock.style.getPropertyValue("--focus-k"))).toBeCloseTo(3.84);
+    expect(Number(stage().style.getPropertyValue("--time-k"))).toBeCloseTo(
+      3.84,
+    );
+    // Scaled round the number's centre, so the hands under it keep their place against it.
+    expect(stage().style.getPropertyValue("--stage-o")).toBe("50px");
+  });
+
+  it("should centre the number and the hands, the number at 65% of the width, when space is held", () => {
+    Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
+    render(<App />);
+    space("keyDown");
+    expect(stage().dataset.focus).toBe("hold");
+    // The hands ride in the stage, so they grow and move with the number.
+    expect(stage().querySelector(".hands")).not.toBeNull();
+    expect(stage().style.getPropertyValue("--stage-x")).toBe("312px");
+    // 65% of 1024 / 200 = 3.33, 85% of 768 / 100 = 6.53: the width wins.
+    expect(Number(stage().style.getPropertyValue("--hold-k"))).toBeCloseTo(
+      3.328,
+    );
+    expect(stage().style.getPropertyValue("--hold-y")).toBe("284px");
+  });
+
+  it("should hold the number and hands at 65% when space is held during the inspection", () => {
+    seed({ settings: { inspection: true } });
+    Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
+    render(<App />);
+    space("keyDown");
+    space("keyUp");
+    expect(stage().dataset.focus).toBe("time");
+    space("keyDown");
+    expect(phase()).toBe("hold");
+    expect(stage().dataset.focus).toBe("hold");
+    expect(stage().querySelector(".hands")).not.toBeNull();
+    expect(Number(stage().style.getPropertyValue("--hold-k"))).toBeCloseTo(
+      (0.65 * 1024) / 200,
+    );
+  });
+
+  it("should shrink the held number and hands to fit the height when they are tall", () => {
+    Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
+    stageHeight = 300; // the number plus 200 of gap and hands
+    try {
+      render(<App />);
+      space("keyDown");
+      // 85% of 768 / 300 = 2.18 beats 3.33; the stage's centre, 100 under the number's, lands mid-screen.
+      const k = (0.85 * 768) / 300;
+      expect(Number(stage().style.getPropertyValue("--hold-k"))).toBeCloseTo(k);
+      expect(stage().style.getPropertyValue("--hold-y")).toBe(
+        `${384 - 100 - k * 100}px`,
+      );
+    } finally {
+      stageHeight = null;
+    }
   });
 
   it("should measure the number again when the running time reaches 10 s", async () => {
@@ -285,12 +351,7 @@ describe("App", () => {
     space("keyDown");
     await wait(500);
     space("keyUp");
-    const k = () =>
-      Number(
-        document
-          .querySelector<HTMLElement>(".clock")!
-          .style.getPropertyValue("--focus-k"),
-      );
+    const k = () => Number(stage().style.getPropertyValue("--time-k"));
     expect(k()).toBeCloseTo((0.75 * 1024) / 200);
     box.width = 250; // "10.00" is a character wider than "9.99"
     await wait(5_000);
@@ -303,13 +364,14 @@ describe("App", () => {
     seed({ settings: { inspection: true } });
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
     render(<App />);
-    const clock = () => document.querySelector<HTMLElement>(".clock")!;
     space("keyDown");
     expect(phase()).toBe("armed");
-    expect(clock().style.getPropertyValue("--focus-k")).toBe("");
+    expect(stage().dataset.focus).toBeUndefined();
+    expect(stage().style.getPropertyValue("--time-k")).toBe("");
     space("keyUp");
     expect(phase()).toBe("inspect");
-    expect(clock().style.getPropertyValue("--focus-k")).not.toBe("");
+    expect(stage().dataset.focus).toBe("time");
+    expect(stage().style.getPropertyValue("--time-k")).not.toBe("");
   });
 
   it("should go back to rest when a touch is cancelled during a hold", () => {
