@@ -23,15 +23,15 @@ number while it runs, and everything back on stop, all animated.
   few labels.
 - No explanatory text: state shows through colour, size and motion. Two hands (the flat hands of
   MecanografiaGame, in one colour) under the number say "press here" at rest; held, they turn red with
-  the number and green when the hold time is reached, and they fade out once the time (or the
-  inspection) runs.
+  the number and green when the hold time is reached, and they fade out when the first press arms the
+  inspection and once the time (or the inspection) runs.
 - Focus mode in CSS with one measurement: `data-phase` on the root; `.chrome` fades and blurs out.
-  The number and the hands sit in one pad (`Clock`'s `.pad`), scaled round the number's centre. Held
-  (hold, ready, also during the inspection) the pad goes to the middle of the screen with the number
-  at 65% of its width (the pad at 85% of the height at most), so the red and green hands grow with it;
+  The number and the hands sit in one stage (`Clock`'s `.stage`), scaled round the number's centre. Held
+  (hold, ready, also during the inspection) the stage goes to the middle of the screen with the number
+  at 65% of its width (the stage at 85% of the height at most), so the red and green hands grow with it;
   timing (inspection, run) the number alone goes there at 75% (55% of the height at most) and the
-  hands fade. `Clock` measures where the number and the pad sit at rest and sets `--focus-x/y/k/o` and
-  `--hold-x/y/k` on the pad (again when the number of characters changes, so 10.00 still fits);
+  hands fade. `Clock` measures where the number and the stage sit at rest and sets `--stage-x/o`,
+  `--time-y/k` and `--hold-y/k` on the stage (again when the number of characters changes, so 10.00 still fits);
   stopping takes it back at once with the same transition. Reduced motion turns transitions off.
 - Layout: cube sizes and settings on top, the scramble below (font size by cube size), the number
   in the middle, the cross and a three-line stats summary at the bottom, "by LorenGrz" small in the

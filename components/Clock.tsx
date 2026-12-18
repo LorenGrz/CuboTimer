@@ -26,7 +26,7 @@ function size(chars: number) {
 }
 
 /** The big number: the last result at rest, the inspection countdown, or the running time; with what sits
- * under it (the hands) in one pad that moves and grows as one while the pad is held. */
+ * under it (the hands) in one stage that moves and grows as one while held. */
 export function Clock({
   phase,
   last,
@@ -69,7 +69,7 @@ export function Clock({
   }
 
   const ref = useRef<HTMLParagraphElement>(null);
-  const padRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   // Held (hold, ready): the number and the hands, centred together, the number at 65% of the width. Timing
   // (inspection, run): the number alone, centred at 75%. Arming the inspection and stopping stay in place.
   // Read by globals.css through data-focus.
@@ -83,14 +83,14 @@ export function Clock({
   const hidden = phase.k === "run" && !showRunning;
   const chars = hidden ? 0 : text.length;
   // Outside system: the layout box and the viewport. Both targets are measured at once (a hold during the
-  // inspection goes from one to the other), again when the number of characters changes; the pad scales
+  // inspection goes from one to the other), again when the number of characters changes; the stage scales
   // round the number's centre, so the hands keep their place under it. The hidden-time dot keeps the last
   // values.
   // shortcut: a resize mid-solve keeps the old values, fine until someone resizes while timing.
   useLayoutEffect(() => {
     const el = ref.current;
-    const pad = padRef.current;
-    if (!focus || !el || !pad || chars === 0) return;
+    const stage = stageRef.current;
+    if (!focus || !el || !stage || chars === 0) return;
     let x = 0;
     let y = 0;
     // Layout offsets ignore transforms, so this is where the number sits at rest.
@@ -104,30 +104,29 @@ export function Clock({
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    // How far the pad's centre sits under the number's (the gap and the hands).
-    const below = (pad.offsetHeight - h) / 2;
+    // How far the stage's centre sits under the number's (the gap and the hands).
+    const below = (stage.offsetHeight - h) / 2;
     const dx = `${innerWidth / 2 - x - w / 2}px`;
     const dy = innerHeight / 2 - y - h / 2;
     const time = Math.min((0.75 * innerWidth) / w, (0.55 * innerHeight) / h);
     const hold = Math.min(
       (0.65 * innerWidth) / w,
-      (0.85 * innerHeight) / pad.offsetHeight,
+      (0.85 * innerHeight) / stage.offsetHeight,
     );
-    const set = (k: string, v: string) => pad.style.setProperty(k, v);
-    set("--focus-o", `${h / 2}px`);
-    set("--focus-x", dx);
-    set("--focus-y", `${dy}px`);
-    set("--focus-k", String(time));
-    set("--hold-x", dx);
+    const set = (k: string, v: string) => stage.style.setProperty(k, v);
+    set("--stage-o", `${h / 2}px`);
+    set("--stage-x", dx);
+    set("--time-y", `${dy}px`);
+    set("--time-k", String(time));
     set("--hold-y", `${dy - hold * below}px`);
     set("--hold-k", String(hold));
   }, [focus, chars]);
 
   return (
     <div
-      ref={padRef}
+      ref={stageRef}
       data-focus={mode}
-      className="pad flex flex-col items-center gap-(--stack)"
+      className="stage flex flex-col items-center gap-(--stack)"
     >
       {hidden ? (
         <p

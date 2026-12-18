@@ -115,22 +115,22 @@ body {
   translate: 0 16px;
 }
 
-/* The number and the hands move as one pad, scaled round the number's centre; Clock measures the
+/* The number and the hands move as one stage, scaled round the number's centre; Clock measures the
    variables. Held, both go to the middle of the screen (the number at 65% of its width); timing, the
    number alone goes there at 75% and the hands fade. */
-.pad {
-  transform-origin: 50% var(--focus-o, 50%);
+.stage {
+  transform-origin: 50% var(--stage-o, 50%);
   transition:
     scale 520ms var(--ease-out-soft),
     translate 520ms var(--ease-out-soft);
 }
-.pad[data-focus="hold"] {
-  translate: var(--hold-x, 0) var(--hold-y, 0);
+.stage[data-focus="hold"] {
+  translate: var(--stage-x, 0) var(--hold-y, 0);
   scale: var(--hold-k, 1.5);
 }
-.pad[data-focus="time"] {
-  translate: var(--focus-x, 0) var(--focus-y, 0);
-  scale: var(--focus-k, 1.7);
+.stage[data-focus="time"] {
+  translate: var(--stage-x, 0) var(--time-y, 0);
+  scale: var(--time-k, 1.7);
 }
 .clock {
   transition: color 160ms linear;
@@ -234,7 +234,7 @@ dialog.sheet[open]::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .chrome,
   .clock,
-  .pad,
+  .stage,
   .hands,
   dialog.sheet,
   dialog.sheet::backdrop {
