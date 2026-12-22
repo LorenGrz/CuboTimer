@@ -53,9 +53,14 @@ type Pending = { cube: Size; ready: string | null; wait: Promise<string> };
 /**
  * The scramble on screen (null while it is computed) and the one after it, computed in the background
  * as soon as one is shown, so after a solve the next is usually there at once. A store for
- * useSyncExternalStore: `next` moves on, `get` reads, `subscribe` hears every change.
+ * useSyncExternalStore: `next` moves on, `get` reads, `subscribe` hears every change. A scramble
+ * that fails is asked for again every `retryMs` until one arrives; the timer waits meanwhile.
  */
-export function scrambleQueue(first: Size, make: (n: Size) => Promise<string>) {
+export function scrambleQueue(
+  first: Size,
+  make: (n: Size) => Promise<string>,
+  retryMs = 3000,
+) {
   let shown: Shown | null = null;
   let ahead: Pending | null = null;
   // Only the latest call to next may show its scramble: a slow 4x4 must not land after a switch to 3x3.
@@ -88,9 +93,16 @@ export function scrambleQueue(first: Size, make: (n: Size) => Promise<string>) {
     };
     if (p.ready !== null) return show(p.ready);
     if (shown) set(null);
-    p.wait.then(show, () => {
-      // shortcut: a failed worker leaves the scramble empty; tapping it asks again.
-    });
+    const wait = (q: Pending): void => {
+      q.wait.then(show, () => {
+        // cubing.js did not load (offline before its files were kept): ask again in a while,
+        // unless something newer was asked for meanwhile.
+        setTimeout(() => {
+          if (id === ticket) wait(request(cube));
+        }, retryMs);
+      });
+    };
+    wait(p);
   };
 
   next(first);

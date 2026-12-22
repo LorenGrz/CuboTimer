@@ -68,6 +68,23 @@ describe("scrambleQueue", () => {
     expect(q.get()).toEqual({ cube: 3, text: "R U" });
   });
 
+  it("should ask again after a while when a scramble fails", async () => {
+    vi.useFakeTimers();
+    try {
+      const make = vi
+        .fn<(n: Size) => Promise<string>>()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue("R U");
+      const q = scrambleQueue(3, make, 3000);
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(q.get()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(q.get()).toEqual({ cube: 3, text: "R U" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("should tell its listeners when the scramble changes", async () => {
     const { make, calls } = manual();
     const q = scrambleQueue(2, make);
