@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Scrambles superseded by [0012](./0012-wca-scrambles.md); the sticker model stands.
 
 ## Date
 

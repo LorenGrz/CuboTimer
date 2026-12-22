@@ -8,10 +8,12 @@ worker makes it work offline after the first visit (ADR 0009).
 
 ## Modules / boundaries
 
-- `lib/` is pure logic with no React: `cube.ts` (NxN sticker model), `scramble.ts`, `stats.ts`
+- `lib/` is pure logic with no React: `cube.ts` (NxN sticker model), `scramble.ts` (WCA scrambles
+  from cubing.js, and `scrambleQueue`), `stats.ts`
   (WCA averages and formatting), `timer.ts` (state machine), `storage.ts` (the localStorage
   boundary, validated by `parseSaved`), `wake.ts`, `sound.ts`, `install.ts`.
-- `components/` is the UI: `App` owns state and handlers; the others take props.
+- `components/` is the UI: `App` owns state and handlers; `useScrambles` reads the scramble queue;
+  the others take props.
 - `app/` only wires the page and fonts.
 
 ## Data model
@@ -34,12 +36,16 @@ worker makes it work offline after the first visit (ADR 0009).
   the number and the hands in one `.stage`, scaled round the number's centre (`--stage-o`), and
   measures it: held, the stage goes to the middle of the screen with the number at 65% of its width
   (`--stage-x`, `--hold-y/k`); timing, at 75% (`--stage-x`, `--time-y/k`).
+- Scrambles: `scrambleQueue` asks cubing.js (in a worker, loaded from `public/cubing/cubing.js`)
+  for one and, once it is shown, for the next; a solve, a tap on the scramble or another cube
+  moves on, at once when the next is ready. While none is shown the timer does not start (ADR 0012).
 - Cube picture: `apply(solved(n), scramble)` rotates the stickers of each move's layers; `Net`
   draws the six faces as a cross.
 
 ## External services
 
-None. Fonts are self-hosted by `next/font` at build time.
+None. Fonts are self-hosted by `next/font` at build time; cubing.js is bundled by
+`scripts/bundle-cubing.mjs` into `public/cubing/` before `dev` and `build`.
 
 ## Env vars
 

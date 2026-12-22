@@ -65,6 +65,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bundled cubing.js, made by scripts/bundle-cubing.mjs:
+    "public/cubing/**",
   ]),
 ]);
 

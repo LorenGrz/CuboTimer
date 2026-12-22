@@ -75,3 +75,6 @@ Thumbs.db
 !.vscode/extensions.json
 
 .scratch/
+
+# cubing.js bundle, made by scripts/bundle-cubing.mjs before dev and build
+/public/cubing/

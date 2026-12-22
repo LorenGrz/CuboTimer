@@ -7,7 +7,6 @@ import {
 } from "react";
 import { apply, solved } from "@/lib/cube";
 import { registerServiceWorker } from "@/lib/install";
-import { scramble } from "@/lib/scramble";
 import { buzz, play } from "@/lib/sound";
 import type { Penalty, Solve } from "@/lib/stats";
 import {
@@ -25,6 +24,7 @@ import { Hands } from "./Hands";
 import { Net } from "./Net";
 import { Notation } from "./Notation";
 import { Settings } from "./Settings";
+import { useScrambles } from "./useScrambles";
 import { SolveActions, StatsSummary, StatsTable, TimesList } from "./Times";
 import { arrowKeys, IconButton, Sheet } from "./ui";
 
@@ -46,7 +46,7 @@ export function App() {
   const { settings } = saved;
   const cube = settings.cube;
   const solves = saved.solves[cube];
-  const [scr, setScr] = useState(() => scramble(cube));
+  const { scramble: scr, next: nextScramble } = useScrambles(cube);
   const [phase, setPhase] = useState<Phase>(IDLE);
   const [panel, setPanel] = useState<Panel>("none");
   // The last solve's +2/DNF chips show only right after it was timed.
@@ -85,6 +85,8 @@ export function App() {
 
   function dispatch(type: Event["type"]) {
     const prev = phaseRef.current;
+    // No solve starts until its scramble is there.
+    if (prev.k === "idle" && scr === null) return;
     const t = performance.now();
     const out = step(prev, { type, t }, settings);
     if (out.phase === prev) {
@@ -115,9 +117,9 @@ export function App() {
       const { ms, penalty } = out.done;
       setSolves((list) => [
         ...list,
-        { ms, penalty, at: Date.now(), scramble: scr },
+        { ms, penalty, at: Date.now(), scramble: scr ?? "" },
       ]);
-      setScr(scramble(cube));
+      nextScramble(cube);
       setFresh(true);
       cue("stop", 30);
     }
@@ -128,7 +130,7 @@ export function App() {
   const chooseCube = (size: Size) => {
     if (size === cube) return;
     changeSettings({ cube: size });
-    setScr(scramble(size));
+    nextScramble(size);
     setFresh(false);
   };
 
@@ -196,7 +198,7 @@ export function App() {
     setPanel((cur) => (cur === p ? "none" : cur));
 
   const last = solves.at(-1);
-  const net = apply(solved(cube), scr);
+  const net = apply(solved(cube), scr ?? "");
   const list = (
     <TimesList
       key={cube}
@@ -282,7 +284,7 @@ export function App() {
             {/* Tapping the scramble draws another one. */}
             <button
               type="button"
-              onClick={() => setScr(scramble(cube))}
+              onClick={() => nextScramble(cube)}
               className="block w-full rounded-2xl px-2 py-1 transition-opacity hover:opacity-80 active:opacity-60"
             >
               <span className="sr-only">Otro scramble: </span>
