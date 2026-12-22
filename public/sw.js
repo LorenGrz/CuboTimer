@@ -1,11 +1,18 @@
 // Offline support: pages are network-first, files stale-while-revalidate. The page sends the files it loaded (lib/install.ts).
 const CACHE = "cubotimer-v1";
 
+// The scrambler's files (public/cubing/files.json) are kept at install: its worker loads them
+// itself, and the 4x4 solver only when a 4x4 is first chosen, maybe already offline.
+const cubing = () =>
+  fetch("./cubing/files.json")
+    .then((res) => res.json())
+    .then((files) => files.map((f) => `./cubing/${f}`));
+
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) => c.addAll(["./", "./manifest.webmanifest", "./icon.svg"])),
+    Promise.all([caches.open(CACHE), cubing()]).then(([c, files]) =>
+      c.addAll(["./", "./manifest.webmanifest", "./icon.svg", ...files]),
+    ),
   );
   self.skipWaiting();
 });

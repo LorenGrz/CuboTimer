@@ -1,44 +1,105 @@
-import type { Face } from "./cube";
+import type * as CubingScramble from "cubing/scramble";
+import type * as CubingSearch from "cubing/search";
+import { BASE } from "./base";
+import type { Size } from "./storage";
 
-/** Moves per scramble, cstimer's random-move defaults. */
-export const LENGTH: Record<number, number> = {
-  2: 11,
-  3: 25,
-  4: 40,
-  5: 60,
-  6: 80,
-  7: 100,
+/** The WCA event of each cube: random-state for 2x2 to 4x4, random-move for 5x5 to 7x7 (as TNoodle). */
+export const EVENT: Record<Size, string> = {
+  2: "222",
+  3: "333",
+  4: "444",
+  5: "555",
+  6: "666",
+  7: "777",
 };
 
-const AXES: Face[][] = [
-  ["U", "D"],
-  ["R", "L"],
-  ["F", "B"],
-];
-const SUFFIX = ["", "'", "2"];
+/** What the app uses of cubing.js. */
+export type Search = Pick<typeof CubingScramble, "randomScrambleForEvent"> &
+  Pick<typeof CubingSearch, "setSearchDebug">;
 
-const pick = <T>(list: readonly T[], rng: () => number): T =>
-  list[Math.floor(rng() * list.length)]!;
+let bundle: Promise<Search> | null = null;
+
+/** cubing.js as scripts/bundle-cubing.mjs leaves it in public/cubing/, loaded once, out of the app's bundle. */
+function cubing(): Promise<Search> {
+  bundle ??= (
+    import(
+      /* turbopackIgnore: true */ /* webpackIgnore: true */ `${BASE}/cubing/cubing.js`
+    ) as Promise<Search>
+  ).then((search) => {
+    // Quiet: cubing.js logs the time of every scramble to the console.
+    search.setSearchDebug({ logPerf: false });
+    return search;
+  });
+  // A failed load (offline before the files were kept) is tried again next time.
+  bundle.catch(() => {
+    bundle = null;
+  });
+  return bundle;
+}
+
+/** A WCA scramble for the cube, computed by cubing.js in a worker (the first one of a size is the slowest). */
+export async function scramble(
+  n: Size,
+  search: Promise<Search> = cubing(),
+): Promise<string> {
+  return (await (await search).randomScrambleForEvent(EVENT[n])).toString();
+}
+
+export type Shown = { cube: Size; text: string };
+
+/** A scramble being computed; `ready` is filled in when it arrives. */
+type Pending = { cube: Size; ready: string | null; wait: Promise<string> };
 
 /**
- * A random-move scramble for an n×n cube in WCA notation. Never the same axis twice in a row,
- * so no move cancels or merges with the one before it. The 2x2 only needs U, R and F.
+ * The scramble on screen (null while it is computed) and the one after it, computed in the background
+ * as soon as one is shown, so after a solve the next is usually there at once. A store for
+ * useSyncExternalStore: `next` moves on, `get` reads, `subscribe` hears every change.
  */
-// shortcut: random moves, not random state; upgrade to a solver if WCA-grade scrambles matter.
-export function scramble(n: number, rng: () => number = Math.random): string {
-  const length = LENGTH[n] ?? 25;
-  const maxWidth = Math.floor(n / 2);
-  const moves: string[] = [];
-  let last = -1;
-  while (moves.length < length) {
-    const axis = Math.floor(rng() * 3);
-    if (axis === last) continue;
-    last = axis;
-    const face = n === 2 ? AXES[axis]![0]! : pick(AXES[axis]!, rng);
-    const width = 1 + Math.floor(rng() * maxWidth);
-    const prefix = width > 2 ? String(width) : "";
-    const wide = width > 1 ? "w" : "";
-    moves.push(`${prefix}${face}${wide}${pick(SUFFIX, rng)}`);
-  }
-  return moves.join(" ");
+export function scrambleQueue(first: Size, make: (n: Size) => Promise<string>) {
+  let shown: Shown | null = null;
+  let ahead: Pending | null = null;
+  // Only the latest call to next may show its scramble: a slow 4x4 must not land after a switch to 3x3.
+  let ticket = 0;
+  const listeners = new Set<() => void>();
+  const set = (s: Shown | null) => {
+    shown = s;
+    listeners.forEach((l) => l());
+  };
+
+  const request = (cube: Size): Pending => {
+    const p: Pending = { cube, ready: null, wait: make(cube) };
+    p.wait.then(
+      (text) => {
+        p.ready = text;
+      },
+      () => {},
+    );
+    return p;
+  };
+
+  const next = (cube: Size) => {
+    const id = ++ticket;
+    const p = ahead?.cube === cube ? ahead : request(cube);
+    ahead = null;
+    const show = (text: string) => {
+      if (id !== ticket) return;
+      set({ cube, text });
+      ahead = request(cube);
+    };
+    if (p.ready !== null) return show(p.ready);
+    if (shown) set(null);
+    p.wait.then(show, () => {
+      // shortcut: a failed worker leaves the scramble empty; tapping it asks again.
+    });
+  };
+
+  next(first);
+  return {
+    next,
+    get: () => shown,
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
 }

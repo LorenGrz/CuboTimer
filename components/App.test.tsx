@@ -8,7 +8,26 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ScrambleModule from "@/lib/scramble";
+import type { Size } from "@/lib/storage";
 import { App } from "./App";
+
+// cubing.js runs in a worker: the tests get made-up scrambles of 10 moves per cube size, each one
+// different, at once unless `slow` holds them back.
+const scrambles = vi.hoisted(() => ({ count: 0, slow: false }));
+vi.mock("@/lib/scramble", async (actual) => ({
+  ...(await actual<typeof ScrambleModule>()),
+  scramble: (n: Size) => {
+    if (scrambles.slow) return new Promise<string>(() => {});
+    const start = scrambles.count++;
+    return Promise.resolve(
+      Array.from(
+        { length: n * 10 },
+        (_, i) => "URFDLB"[(start + i) % 6]! + ["", "'", "2"][i % 3],
+      ).join(" "),
+    );
+  },
+}));
 
 // jsdom has no modal dialogs and no media queries.
 window.matchMedia = (query: string) =>
@@ -70,6 +89,11 @@ const stored = () =>
   JSON.parse(localStorage.getItem("cubotimer:v1") ?? "{}") as {
     solves?: Record<string, { ms: number; penalty: string }[]>;
   };
+/** Renders the app and lets its first scramble arrive. */
+async function show() {
+  render(<App />);
+  await act(async () => {});
+}
 const scrambleText = () =>
   screen.getByText(/^[URFDLB0-9w'2 ]{20,}$/).textContent!;
 
@@ -104,7 +128,7 @@ describe("App", () => {
   });
 
   it("should time a solve when space is held half a second and released", async () => {
-    render(<App />);
+    await show();
     await solve(500, 8000);
     const solves = stored().solves?.["3"] ?? [];
     expect(solves).toHaveLength(1);
@@ -113,7 +137,7 @@ describe("App", () => {
   });
 
   it("should not start when space is let go before half a second", async () => {
-    render(<App />);
+    await show();
     space("keyDown");
     await wait(300);
     space("keyUp");
@@ -123,28 +147,29 @@ describe("App", () => {
   });
 
   it("should give a new scramble when a solve ends", async () => {
-    render(<App />);
+    await show();
     const before = scrambleText();
     await solve(500, 1000);
     expect(scrambleText()).not.toBe(before);
   });
 
   it("should mark the last solve +2 when its chip is tapped", async () => {
-    render(<App />);
+    await show();
     await solve(500, 5000);
     fireEvent.click(screen.getByRole("button", { name: "+2" }));
     expect(stored().solves?.["3"]?.[0]?.penalty).toBe("+2");
     expect(screen.getByText("7.00+", { selector: "p" })).toBeTruthy();
   });
 
-  it("should switch to a 40-move scramble when 4x4 is chosen", () => {
-    render(<App />);
+  it("should switch to a 4x4 scramble when 4x4 is chosen", async () => {
+    await show();
     fireEvent.click(screen.getByRole("radio", { name: "4x4" }));
+    await act(async () => {});
     expect(scrambleText().split(" ")).toHaveLength(40);
   });
 
   it("should keep each cube's times apart when the cube changes", async () => {
-    render(<App />);
+    await show();
     await solve(500, 3000);
     fireEvent.click(screen.getByRole("radio", { name: "2x2" }));
     expect(stored().solves?.["3"]).toHaveLength(1);
@@ -152,7 +177,7 @@ describe("App", () => {
   });
 
   it("should time a solve when the screen is held and released", async () => {
-    render(<App />);
+    await show();
     act(() => {
       fireEvent.pointerDown(root(), { button: 0, pointerId: 1 });
     });
@@ -172,8 +197,8 @@ describe("App", () => {
     expect(stored().solves?.["3"]?.[0]?.ms).toBe(4000);
   });
 
-  it("should not start from a tap on a button when the timer is at rest", () => {
-    render(<App />);
+  it("should not start from a tap on a button when the timer is at rest", async () => {
+    await show();
     act(() => {
       fireEvent.pointerDown(screen.getByRole("radio", { name: "5x5" }), {
         button: 0,
@@ -184,7 +209,7 @@ describe("App", () => {
   });
 
   it("should mark the last solve DNF and then delete it when its chips are tapped", async () => {
-    render(<App />);
+    await show();
     await solve(500, 5000);
     fireEvent.click(screen.getByRole("button", { name: "DNF" }));
     expect(stored().solves?.["3"]?.[0]?.penalty).toBe("dnf");
@@ -193,9 +218,9 @@ describe("App", () => {
     expect(stored().solves?.["3"]).toHaveLength(0);
   });
 
-  it("should clear the list only when Borrar todo is tapped twice", () => {
+  it("should clear the list only when Borrar todo is tapped twice", async () => {
     seed({ solves: { 3: [{ ms: 9000 }, { ms: 11000 }] } });
-    render(<App />);
+    await show();
     fireEvent.click(screen.getByRole("button", { name: "Ver tiempos" }));
     const sheet = within(screen.getByRole("dialog", { name: "Tiempos" }));
     fireEvent.click(sheet.getByRole("button", { name: "Borrar todo" }));
@@ -206,7 +231,7 @@ describe("App", () => {
 
   it("should count down and add +2 when inspection runs past 15 s", async () => {
     seed({ settings: { inspection: true } });
-    render(<App />);
+    await show();
     space("keyDown");
     space("keyUp");
     expect(phase()).toBe("inspect");
@@ -222,7 +247,7 @@ describe("App", () => {
 
   it("should show a pulse instead of the time when the running time is hidden", async () => {
     seed({ settings: { showRunning: false } });
-    render(<App />);
+    await show();
     space("keyDown");
     await wait(500);
     space("keyUp");
@@ -233,7 +258,7 @@ describe("App", () => {
   });
 
   it("should change the hold time when another one is chosen in Configuración", async () => {
-    render(<App />);
+    await show();
     fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
     fireEvent.click(screen.getByRole("radio", { name: "1 s" }));
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
@@ -244,8 +269,17 @@ describe("App", () => {
     expect(phase()).toBe("ready");
   });
 
-  it("should draw a new scramble when the scramble is tapped", () => {
-    render(<App />);
+  it("should not start the timer when the scramble is not there yet", async () => {
+    scrambles.slow = true;
+    await show();
+    space("keyDown");
+    await wait(600);
+    expect(phase()).toBe("idle");
+    scrambles.slow = false;
+  });
+
+  it("should draw a new scramble when the scramble is tapped", async () => {
+    await show();
     const before = scrambleText();
     fireEvent.click(
       screen.getByRole("button", { name: `Otro scramble: ${before}` }),
@@ -253,8 +287,8 @@ describe("App", () => {
     expect(scrambleText()).not.toBe(before);
   });
 
-  it("should open the notation guide when the book icon is tapped", () => {
-    render(<App />);
+  it("should open the notation guide when the book icon is tapped", async () => {
+    await show();
     fireEvent.click(
       screen.getByRole("button", { name: "Cómo leer el scramble" }),
     );
@@ -266,7 +300,7 @@ describe("App", () => {
 
   it("should turn the countdown orange at 8 s and red at 12 s when inspecting", async () => {
     seed({ settings: { inspection: true } });
-    render(<App />);
+    await show();
     space("keyDown");
     space("keyUp");
     const clock = () => screen.getByText(/^\d+$/, { selector: "p" });
@@ -280,7 +314,7 @@ describe("App", () => {
   it("should send the number to the middle of the screen at 75% of its width when running", async () => {
     // jsdom's window is 1024x768; the number sits at (100, 50), 200x100.
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
-    render(<App />);
+    await show();
     expect(stage().style.getPropertyValue("--time-k")).toBe("");
     space("keyDown");
     await wait(500);
@@ -297,9 +331,9 @@ describe("App", () => {
     expect(stage().style.getPropertyValue("--stage-o")).toBe("50px");
   });
 
-  it("should centre the number and the hands, the number at 65% of the width, when space is held", () => {
+  it("should centre the number and the hands, the number at 65% of the width, when space is held", async () => {
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
-    render(<App />);
+    await show();
     space("keyDown");
     expect(stage().dataset.focus).toBe("hold");
     // The hands ride in the stage, so they grow and move with the number.
@@ -312,10 +346,10 @@ describe("App", () => {
     expect(stage().style.getPropertyValue("--hold-y")).toBe("284px");
   });
 
-  it("should hold the number and hands at 65% when space is held during the inspection", () => {
+  it("should hold the number and hands at 65% when space is held during the inspection", async () => {
     seed({ settings: { inspection: true } });
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
-    render(<App />);
+    await show();
     space("keyDown");
     space("keyUp");
     expect(stage().dataset.focus).toBe("time");
@@ -328,11 +362,11 @@ describe("App", () => {
     );
   });
 
-  it("should shrink the held number and hands to fit the height when they are tall", () => {
+  it("should shrink the held number and hands to fit the height when they are tall", async () => {
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
     stageHeight = 300; // the number plus 200 of gap and hands
     try {
-      render(<App />);
+      await show();
       space("keyDown");
       // 85% of 768 / 300 = 2.18 beats 3.33; the stage's centre, 100 under the number's, lands mid-screen.
       const k = (0.85 * 768) / 300;
@@ -347,7 +381,7 @@ describe("App", () => {
 
   it("should measure the number again when the running time reaches 10 s", async () => {
     Object.assign(box, { left: 100, top: 50, width: 200, height: 1 });
-    render(<App />);
+    await show();
     space("keyDown");
     await wait(500);
     space("keyUp");
@@ -360,10 +394,10 @@ describe("App", () => {
     expect(k()).toBeCloseTo((0.75 * 1024) / 250);
   });
 
-  it("should leave the number in place when the first press only arms the inspection", () => {
+  it("should leave the number in place when the first press only arms the inspection", async () => {
     seed({ settings: { inspection: true } });
     Object.assign(box, { left: 100, top: 50, width: 200, height: 100 });
-    render(<App />);
+    await show();
     space("keyDown");
     expect(phase()).toBe("armed");
     expect(stage().dataset.focus).toBeUndefined();
@@ -374,8 +408,8 @@ describe("App", () => {
     expect(stage().style.getPropertyValue("--time-k")).not.toBe("");
   });
 
-  it("should go back to rest when a touch is cancelled during a hold", () => {
-    render(<App />);
+  it("should go back to rest when a touch is cancelled during a hold", async () => {
+    await show();
     act(() => {
       fireEvent.pointerDown(root(), { button: 0, pointerId: 1 });
       fireEvent.pointerCancel(root(), { pointerId: 1 });
@@ -384,7 +418,7 @@ describe("App", () => {
   });
 
   it("should let go of a held space when the window loses focus", async () => {
-    render(<App />);
+    await show();
     space("keyDown");
     await wait(600);
     expect(phase()).toBe("ready");
@@ -395,9 +429,9 @@ describe("App", () => {
     expect(stored().solves?.["3"] ?? []).toHaveLength(0);
   });
 
-  it("should not start an inspection when the window loses focus with the first press down", () => {
+  it("should not start an inspection when the window loses focus with the first press down", async () => {
     seed({ settings: { inspection: true } });
-    render(<App />);
+    await show();
     space("keyDown");
     expect(phase()).toBe("armed");
     act(() => {
@@ -408,7 +442,7 @@ describe("App", () => {
   });
 
   it("should keep the solve and go back to rest when the window loses focus with the stopping key down", async () => {
-    render(<App />);
+    await show();
     space("keyDown");
     await wait(500);
     space("keyUp");
@@ -424,7 +458,7 @@ describe("App", () => {
 
   it("should keep the inspection and a running solve when the window loses focus", async () => {
     seed({ settings: { inspection: true } });
-    render(<App />);
+    await show();
     space("keyDown");
     space("keyUp");
     space("keyDown");
@@ -446,7 +480,7 @@ describe("App", () => {
   });
 
   it("should keep a running solve when a touch is cancelled", async () => {
-    render(<App />);
+    await show();
     space("keyDown");
     await wait(500);
     space("keyUp");
@@ -459,7 +493,7 @@ describe("App", () => {
   it("should still turn ready when the hold timer fires a hair early", async () => {
     const now = performance.now.bind(performance);
     const spy = vi.spyOn(performance, "now");
-    render(<App />);
+    await show();
     space("keyDown");
     // The first tick reads a clock one millisecond behind.
     spy.mockImplementationOnce(() => now() - 1);
