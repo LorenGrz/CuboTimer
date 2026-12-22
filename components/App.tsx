@@ -229,10 +229,10 @@ export function App() {
           keep the clock in the middle of the screen. */}
       <div className="mx-auto flex h-full max-w-app gap-(--gap) px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] [--gap:1.5rem] [--hands:3.5rem] [--stack:1.25rem] [--chips:2.75rem] [--side:clamp(14rem,20vw,21rem)] max-lg:[@media(max-height:700px)]:[--hands:1.75rem] lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)_var(--side)] lg:grid-rows-1 lg:px-8 lg:[--chips:clamp(2.75rem,6dvh,3.5rem)] lg:[--hands-max:7rem] lg:[--hands:clamp(3.5rem,30dvh-7rem,var(--hands-max))] lg:[--stack:clamp(1.25rem,5dvh-1rem,2rem)] xl:[--gap:2.5rem] xl:[--hands-max:8rem] 2xl:[--hands-max:10rem]">
         {/* The stats scroll on the left edge (rtl puts the scrollbar there; the children go back to ltr),
-            out in the page padding and a gap away from the table. */}
+            out in the page padding and a gap away from the table; pr-1.5 keeps the focus ring of a row in view. */}
         <aside
           data-no-pad
-          className="chrome hidden flex-col gap-6 overflow-y-auto py-6 pl-4 select-text [direction:rtl] [scrollbar-gutter:stable] *:[direction:ltr] lg:-ml-4 lg:flex"
+          className="chrome hidden flex-col gap-6 overflow-y-auto py-6 pr-1.5 pl-4 select-text [direction:rtl] [scrollbar-gutter:stable] *:[direction:ltr] lg:-ml-4 lg:flex"
         >
           <StatsTable solves={solves} decimals={settings.decimals} />
           {list}

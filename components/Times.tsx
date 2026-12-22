@@ -185,7 +185,7 @@ export function TimesList({
                 type="button"
                 aria-expanded={open === i}
                 onClick={() => setOpen(open === i ? null : i)}
-                className="flex w-full items-baseline gap-4 py-3 text-left"
+                className="flex w-full items-baseline gap-4 rounded-lg py-3 text-left"
               >
                 <span className="w-8 font-mono text-xs text-apagado tabular-nums">
                   {i + 1}
