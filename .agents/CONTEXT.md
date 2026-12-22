@@ -26,7 +26,7 @@ See the stack conventions section in AGENTS.md for stack-specific rules.
 
 ## Known issues
 
-- The first 4x4 scramble of a session takes ~2 s on a desktop (more on a phone).
+- The first 4x4 scramble of a session takes ~2 s on a desktop (more on a phone), and cubing.js answers one at a time: a cube switch right after it waits too.
 - Offline needs one online visit first.
 
 ## Repo facts

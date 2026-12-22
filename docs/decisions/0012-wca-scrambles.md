@@ -29,7 +29,8 @@ so no scramble ever arrives in the static export.
 - The service worker keeps `public/cubing/*` at install, since the worker loads its files itself
   and the 4x4 solver only when a 4x4 is first chosen.
 - `scrambleQueue` (a store for `useSyncExternalStore`) shows one scramble and computes the next in
-  the background; nothing is shown and the timer does not start until it is there. Measured on a
+  the background; nothing is shown and the timer does not start until it is there. A scramble that
+  fails (cubing.js not loaded) is asked for again every 3 s. Measured on a
   desktop: the first 2x2/3x3 of a session about 0.1-0.25 s, the first 4x4 about 2-2.5 s, later
   ones mostly ready at once.
 
@@ -46,6 +47,8 @@ so no scramble ever arrives in the static export.
 
 - Scrambles follow the WCA for every size; times at home still never count officially.
 - One more step before `dev` and `build`, two more dependencies (`cubing`, `esbuild`), about 1.3 MB
-  more in `out/` and in the offline cache (the browser only downloads what a cube needs online).
+  more in `out/`, all of it downloaded once by the service worker at install for offline.
+- cubing.js answers one scramble at a time: switching cube right after asking for a 4x4 waits for
+  that 4x4 (about 2 s on a desktop).
 - A cubing.js upgrade must be checked in the browser: its worker and chunk names can change.
 - Supersedes the scramble half of ADR 0011; the sticker model there stands.
