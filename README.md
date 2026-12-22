@@ -10,7 +10,7 @@ Live: https://lorengrz.github.io/CuboTimer/
 
 - Hold space (or the screen): everything else fades, the number and the two hands grow red, then
   green when you can let go. Running, only the number stays; stopping brings the rest back.
-- Random-move scrambles for 2x2 to 7x7 in WCA notation (tap one for another), with the scrambled
+- WCA scrambles for 2x2 to 7x7 (random-state for 2x2 to 4x4, from cubing.js) (tap one for another), with the scrambled
   cube shown as a cross, and a notation guide behind the book icon.
 - Single, ao5, ao12 and ao100 (current and best), mean and count, one list per cube; +2, DNF or
   delete per solve.
@@ -36,7 +36,7 @@ backend: times and settings live in localStorage.
 
 - Static export on GitHub Pages and a hand-written service worker for offline (ADR 0006, 0009).
 - Pure logic in `lib/`: an NxN cube model, scrambles, WCA stats and the timer as a state machine
-  (ADR 0002, 0011).
+  (ADR 0002, 0011); scrambles from cubing.js, bundled by esbuild for its worker (ADR 0012).
 - Dark and quiet, the sticker colours as the only colour, focus mode in plain CSS (ADR 0010).
 
 ## Lessons learned
@@ -46,8 +46,9 @@ backend: times and settings live in localStorage.
 - A timer is easier to trust as a pure `step(phase, event)` with injected times: every rule
   (early release, inspection penalties, the stopping key's release) is a unit test.
 - Key and pointer events can beat a re-render: keep the phase in a ref as well as in state.
+- A library with a web worker can build and still break in a bundler: check the static export in a
+  browser. cubing.js's worker only worked once esbuild bundled it.
 
 ## Next steps
 
-- Random-state scrambles for 2x2 and 3x3 if they need to be WCA-grade.
 - Show the theme before the app loads to avoid a dark frame in the light theme.

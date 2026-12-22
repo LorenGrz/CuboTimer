@@ -34,11 +34,12 @@ Non-negotiable for every agent and model working in this repo (source: agents-co
 
 ## Purpose
 
-Minimal speedcubing timer (Spanish UI, almost no text): hold half a second to arm, release to start, any key or tap to stop. Random-move scrambles for 2x2 to 7x7, the scrambled cube drawn as an unfolded cross, WCA averages (ao5, ao12, ao100), optional 15 s inspection, installable and offline. Static site on GitHub Pages: https://lorengrz.github.io/CuboTimer/
+Minimal speedcubing timer (Spanish UI, almost no text): hold half a second to arm, release to start, any key or tap to stop. WCA scrambles for 2x2 to 7x7 (cubing.js: random-state 2x2 to 4x4), the scrambled cube drawn as an unfolded cross, WCA averages (ao5, ao12, ao100), optional 15 s inspection, installable and offline. Static site on GitHub Pages: https://lorengrz.github.io/CuboTimer/
 
 ## Stack
 
 - Next.js 16 (App Router, `output: "export"`, `basePath: "/CuboTimer"`), React 19, TypeScript, Tailwind v4
+- cubing.js for scrambles, bundled by esbuild into `public/cubing/` (`scripts/bundle-cubing.mjs`, run by `dev` and `build`; ADR 0012)
 - Vitest 5 + Testing Library (jsdom) - needs Node 22 (CI); on Node 20 run `npx -p node@22 node node_modules/vitest/vitest.mjs run`
 - Package manager: pnpm
 
@@ -118,6 +119,7 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 - `useEffect` only for outside systems (window keys, the service worker, `<html data-theme>`, the wake lock, animation frames and the layout measurement in `Clock`).
 - Little text by design (ADR 0010): no hints or explanations; state reads through colour, size and motion.
 - localStorage is an untrusted boundary: `lib/storage.ts` `parseSaved` narrows it.
+- Scrambles are async (cubing.js in a worker): `lib/scramble.ts` `scrambleQueue` shows one and computes the next; `useScrambles` reads it with `useSyncExternalStore`. The timer does not start while it is null. Tests mock `scramble` in `@/lib/scramble`.
 
 ## Documentation rules
 
@@ -139,7 +141,7 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 
 ## Known issues
 
-- Scrambles are random-move, not random-state (`lib/scramble.ts`): fine for practice, not WCA-grade.
+- A cubing.js upgrade must be checked in the browser (`pnpm build`, then a scramble per size): its worker and chunk names can change (ADR 0012).
 
 ## This is NOT the Next.js you know
 
