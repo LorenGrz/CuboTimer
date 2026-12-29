@@ -170,8 +170,8 @@ export function pllMoves(c: Case, start: Cube): Top[] {
         const end = rotate(to as unknown as Vec, 1, k);
         if (end.join() !== p.join()) list.push([p, end]);
       }
-    // These two have several equally short pictures; these are the ones the video draws.
-    const tie = k <= ({ p8: 2, p21: 3 }[c.id] ?? 0);
+    // This one has several equally short pictures; this is the one the video draws.
+    const tie = k <= (c.id === "p21" ? 3 : 0);
     if (
       !best ||
       list.length < best.length ||

@@ -43,6 +43,11 @@ describe("cases", () => {
 });
 
 describe("solveCfop", () => {
+  it("should never turn the whole cube in an algorithm", () => {
+    for (const c of [...f2lCases(), ...LAST_LAYER])
+      expect(c.alg, c.id).not.toMatch(/[xyz]/);
+  });
+
   it("should solve any scramble and leave each phase done after its steps", () => {
     let total = 0;
     for (let seed = 1; seed <= 200; seed++) {
