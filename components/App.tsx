@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   useEffect,
   useEffectEvent,
@@ -239,14 +240,23 @@ export function App() {
         </aside>
 
         <main className="@container flex min-w-0 flex-1 flex-col">
-          <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between">
-            <IconButton
-              label="Cómo leer el scramble"
-              onClick={() => setPanel("notation")}
-              className="-ml-2"
-            >
-              <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H19" />
-            </IconButton>
+          <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
+            <div className="flex">
+              <IconButton
+                label="Cómo leer el scramble"
+                onClick={() => setPanel("notation")}
+                className="-ml-2"
+              >
+                <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H19" />
+              </IconButton>
+              {/* On a phone the cube sizes fill the row: the way in is at the bottom. */}
+              <Link
+                href="/aprender"
+                className="hidden h-11 place-items-center rounded-full px-3 text-sm text-apagado transition hover:text-texto lg:grid"
+              >
+                Aprender
+              </Link>
+            </div>
             <div
               role="radiogroup"
               aria-label="Cubo"
@@ -272,7 +282,7 @@ export function App() {
             <IconButton
               label="Configuración"
               onClick={() => setPanel("settings")}
-              className="-mr-2"
+              className="-mr-2 lg:justify-self-end"
             >
               <path d="M4 7h10m4 0h2M4 17h4m4 0h8" />
               <circle cx="16" cy="7" r="2" />
@@ -341,9 +351,17 @@ export function App() {
           </footer>
           {/* Bottom right of the screen: last line on a phone, the screen corner on desktop (its bottom matches
           the container's bottom padding). */}
-          <p className="chrome pt-3 text-right text-[10px] tracking-wide text-apagado lg:absolute lg:right-8 lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))] lg:pt-0">
-            by LorenGrz
-          </p>
+          <div className="chrome flex items-end justify-between lg:absolute lg:right-8 lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <Link
+              href="/aprender"
+              className="-ml-2 grid h-11 place-items-center px-2 text-sm text-apagado lg:hidden"
+            >
+              Aprender Fridrich
+            </Link>
+            <p className="pt-3 text-right text-[10px] tracking-wide text-apagado lg:pt-0">
+              by LorenGrz
+            </p>
+          </div>
         </main>
       </div>
 

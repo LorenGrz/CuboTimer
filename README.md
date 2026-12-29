@@ -17,6 +17,11 @@ Live: https://lorengrz.github.io/CuboTimer/
 - Optional WCA inspection (15 s, warnings at 8 and 12 s, +2 and DNF), hold time, hidden running
   time, dark/light/system theme, 2 or 3 decimals, sound and vibration.
 
+- **Aprender** (`/aprender`): Fridrich (CFOP) from the cross to racing. Lessons, the 41 F2L, 57 OLL and
+  21 PLL cases with their drawing and a 3D cube, spaced practice, and guided solves. The camera reads the
+  cube, follows each turn (the front and the back too), and shows the case and its algorithm when it
+  comes up. The picture never leaves the device.
+
 ## Stack
 
 Next.js 16 static export, React 19, TypeScript, Tailwind v4, Vitest + Testing Library, pnpm. No
@@ -48,6 +53,9 @@ backend: times and settings live in localStorage.
 - Key and pointer events can beat a re-render: keep the phase in a ref as well as in state.
 - A library with a web worker can build and still break in a bundler: check the static export in a
   browser. cubing.js's worker only worked once esbuild bundled it.
+
+- To read turns from a camera, do not look for edges: keep a model of the cube and ask which of the
+  cubes it may be now explains the colours seen. The hidden side is read from the rows it moves.
 
 ## Next steps
 
