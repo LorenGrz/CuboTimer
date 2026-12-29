@@ -51,7 +51,7 @@ export function place(c: Coach): { step: number; move: number } {
 }
 
 export const finished = (c: Coach) =>
-  c.done >= c.plan.length && !c.wrong.length;
+  !c.free && c.done >= c.plan.length && !c.wrong.length;
 
 export const cubeOf = (c: Coach): Cube =>
   run(run(c.start, c.plan.slice(0, c.done)), c.wrong);
@@ -81,7 +81,8 @@ export function hear(c: Coach, e: FollowEvent, now: number): Coach {
         return {
           ...freeCoach(run(c.start, [e.move])),
           since: c.since ?? now,
-          turns: c.turns + 1,
+          // Turning the whole cube is no move.
+          turns: c.turns + (e.move.startsWith("y") ? 0 : 1),
         };
       return {
         ...c,

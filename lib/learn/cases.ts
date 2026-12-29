@@ -18,7 +18,7 @@ type Row = [string, "oll" | "pll", string, string, string, number];
 
 /**
  * The 57 OLL and 21 PLL as taught in Cuby's "Fridrich completo", with its numbers and algorithms.
- * OLL 40 fixes a typo on screen (its first r has no prime); cases.test.ts checks that each one works.
+ * OLL 40 fixes a typo on screen (its first r has no prime); solve.test.ts checks that each one works.
  */
 const ROWS: readonly Row[] = [
   ["p1", "pll", "U", "Solo aristas", "R' U R' U' R' U' R' U R U R2", 2744],

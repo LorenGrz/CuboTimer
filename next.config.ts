@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // Static export for GitHub Pages, served under BASE.
   output: "export",
   basePath: BASE,
+  // Each page as folder/index.html, which GitHub Pages serves without guessing.
+  trailingSlash: true,
   images: { unoptimized: true },
   turbopack: {
     rules: {

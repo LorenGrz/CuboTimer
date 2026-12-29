@@ -16,7 +16,10 @@ const linear = (v: number) => {
 };
 const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
 
-/** sRGB to CIE Lab: distances there are close to how different two colours look. */
+/**
+ * sRGB to CIE Lab with the two colour axes divided by lightness, so the same sticker in the shade keeps
+ * its place: only the first number (lightness) changes with the amount of light.
+ */
 export function toLab(r: number, g: number, b: number): Lab {
   const R = linear(r);
   const G = linear(g);
@@ -24,7 +27,8 @@ export function toLab(r: number, g: number, b: number): Lab {
   const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
   const y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
   const z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  const k = 0.66 / Math.max(y, 0.2);
+  return [116 * y - 16, 500 * (x - y) * k, 200 * (y - z) * k];
 }
 
 /** Typical stickers under room light; the tracker moves them towards the cube it sees. */

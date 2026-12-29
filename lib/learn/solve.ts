@@ -362,12 +362,14 @@ function crossNotes(start: Cube, moves: readonly string[]): string[] {
   const ready = by.filter(([, i]) => i === 0).map(([f]) => color(f));
   return [
     `Sale en ${moves.length}. En competencia se planea entera en los 15 segundos de inspección y se hace sin mirar.`,
-    ...(ready.length ? [`Ya está puesta: ${ready.join(", ")}.`] : []),
+    ...(ready.length
+      ? [`Ya está en su lugar: blanco-${ready.join(", blanco-")}.`]
+      : []),
     ...by
       .filter(([, i]) => i > 0)
       .map(
         ([f, i]) =>
-          `La blanca-${color(f)} queda en su lugar con el movimiento ${i} (${moves[i - 1]!}).`,
+          `La arista blanco-${color(f)} queda en su lugar con el movimiento ${i} (${moves[i - 1]!}).`,
       ),
   ];
 }

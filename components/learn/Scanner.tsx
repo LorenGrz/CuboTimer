@@ -171,7 +171,8 @@ function Sides({
     if (hold.current.n < STILL) return;
     // The same side again: its centre is one already taken.
     const again = got.current.some((s) => distance2(s[4]!, side[4]!) < 13 ** 2);
-    setTwice(again);
+    // Right after a capture it is still there; say it only if it stays.
+    setTwice(again && hold.current.n > 60);
     if (again) return;
     hold.current = null;
     got.current = [...got.current, side];

@@ -6,7 +6,8 @@ import { Tracker, type Reading } from "./track";
 const FACES = ["U", "D", "R", "L", "F", "B"];
 const SUFFIX = ["", "'", "2"];
 const TURNS = FACES.flatMap((f) => SUFFIX.map((s) => f + s));
-const SLICES = ["M", "E", "S"].flatMap((f) => SUFFIX.map((s) => f + s));
+// Slices, and turning the whole cube to look at another side.
+const OTHERS = ["M", "E", "S", "y"].flatMap((f) => SUFFIX.map((s) => f + s));
 
 /** One thing the cube may have become since the last sure reading. */
 type Guess = {
@@ -41,7 +42,7 @@ export type FollowEvent =
 const STAY = 3;
 // Proof needed to accept a guess, added up over frames, and how long it has to lead.
 const PLAN = { lead: 5, frames: 2 };
-const OFF = { lead: 9, frames: 6 };
+const OFF = { lead: 9, frames: 8 };
 
 /**
  * Follows a list of moves on camera. Each frame it scores the cube as it was, the next moves of the
@@ -62,6 +63,8 @@ export class Follower {
   private leader = 0;
   private led = 0;
   private calm = 0;
+  /** Frames without a good idea of where it is. */
+  private stray = 0;
 
   constructor(
     start: Cube,
@@ -98,7 +101,8 @@ export class Follower {
     this.guess();
   }
 
-  private guess() {
+  /** `wide`: it may be anywhere further on in the plan. */
+  private guess(wide = false) {
     const now: Guess = {
       cube: this.cube,
       done: this.wrong.length || this.half ? null : this.i,
@@ -107,7 +111,7 @@ export class Follower {
     };
     const list = [now];
     // Forward and one back; from outside the plan, back to any of them.
-    const ahead = this.wrong.length ? 1 : 5;
+    const ahead = wide ? this.plan.length : this.wrong.length ? 1 : 5;
     for (let k = -1; k <= ahead; k++) {
       const n = this.i + k;
       const cube = this.states[n];
@@ -116,12 +120,12 @@ export class Follower {
         cube,
         done: n,
         extra: null,
-        prior: k === 1 ? 2 : k < 0 ? -2 : 1 - k,
+        prior: k === 1 ? 2 : k < 0 ? -2 : Math.max(-4, 1 - k),
       });
     }
     const next = this.plan[this.i];
     const known = new Set(list.map((g) => g.cube.join()));
-    for (const m of [...TURNS, ...SLICES]) {
+    for (const m of [...TURNS, ...OTHERS]) {
       const cube = turn(this.cube, m);
       if (known.has(cube.join())) continue;
       // Half of U2 is no mistake.
@@ -136,6 +140,7 @@ export class Follower {
     this.evidence = list.map(() => 0);
     this.leader = 0;
     this.led = 0;
+    this.stray = 0;
   }
 
   /** The cube as last read. */
@@ -158,6 +163,16 @@ export class Follower {
       img,
       this.guesses.map((g) => g.cube),
     );
+    // Lost for half a second (the cube was turned round, or left the picture): the solver went on, so
+    // from here it may be at any later move.
+    if (
+      (!tracker.locked || reading.quality < 0.62 || this.wrong.length > 0) &&
+      ++this.stray === 14
+    ) {
+      this.guess(true);
+      this.stray = 15;
+      return { reading, events: [] };
+    }
     if (!tracker.locked || reading.quality < 0.5) {
       this.led = 0;
       this.calm = 0;
@@ -178,7 +193,7 @@ export class Follower {
     }
     if (top === 0) {
       // Still and sure: a good moment to learn this light.
-      if (reading.quality > 0.8 && ++this.calm % 5 === 0)
+      if (reading.quality > 0.7 && ++this.calm % 5 === 0)
         tracker.adapt(img, this.cube);
       return { reading, events: [] };
     }

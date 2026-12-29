@@ -240,7 +240,7 @@ export function App() {
         </aside>
 
         <main className="@container flex min-w-0 flex-1 flex-col">
-          <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between">
+          <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
             <div className="flex">
               <IconButton
                 label="Cómo leer el scramble"
@@ -282,7 +282,7 @@ export function App() {
             <IconButton
               label="Configuración"
               onClick={() => setPanel("settings")}
-              className="-mr-2"
+              className="-mr-2 lg:justify-self-end"
             >
               <path d="M4 7h10m4 0h2M4 17h4m4 0h8" />
               <circle cx="16" cy="7" r="2" />
