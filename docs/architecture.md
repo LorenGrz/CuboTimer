@@ -14,6 +14,8 @@ worker makes it work offline after the first visit (ADR 0009).
   boundary, validated by `parseSaved`), `wake.ts`, `sound.ts`, `install.ts`.
 - `components/` is the UI: `App` owns state and handlers; `useScrambles` reads the scramble queue;
   the others take props.
+- `lib/learn/` + `components/learn/` are the learning section (`/aprender`), apart from the timer: they
+  share only `ui.tsx`, the theme setting and the scrambler.
 - `app/` only wires the page and fonts.
 
 ## Data model
@@ -21,7 +23,17 @@ worker makes it work offline after the first visit (ADR 0009).
 `Saved = { settings: Settings; solves: Record<2..7, Solve[]> }` in `lib/storage.ts`, key
 `cubotimer:v1`. `Solve = { ms, penalty: "none" | "+2" | "dnf", at, scramble }`, oldest first.
 
+`Learn = { view, camera, perDay, cards }` in `lib/learn/progress.ts`, key `cubotimer:learn:v1`; a card is
+`{ box, due, first, best }` per case.
+
 ## Key flows
+
+- Guided solve: a cube (scanned, mixed with a guide or from a scramble) → `solveCfop` → `Step[]` →
+  `Coach`. `Live` feeds frames to `Follower`, whose events move the coach; a finished step brings up the
+  next. With "La cruz y el F2L los hago yo" there is no plan until `stageOf` says the last layer is left.
+- Reading a turn: `Tracker` fits a 3D cube to the picture for the cubes it may be now (as it was, the next
+  moves of the plan, any single turn); `Follower` adds up the scores over frames and accepts one with a
+  clear lead.
 
 - Timing: space or a tap on the screen → `step(phase, press)` → `hold`; a timeout sends `tick`
   after the hold time → `ready`; release → `run`; any key or tap → `done` with the solve, which
