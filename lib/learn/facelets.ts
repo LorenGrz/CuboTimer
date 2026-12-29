@@ -14,7 +14,7 @@ import {
 export type Faces = Record<Letter, Letter[]>;
 
 /** What is up when you face each side: yellow up for the four sides, blue (front) at the bottom of U, at the top of D. */
-const VIEW: Record<Letter, { right: Vec; up: Vec }> = {
+export const VIEW: Record<Letter, { right: Vec; up: Vec }> = {
   F: { right: [1, 0, 0], up: [0, 1, 0] },
   R: { right: [0, 0, -1], up: [0, 1, 0] },
   B: { right: [-1, 0, 0], up: [0, 1, 0] },

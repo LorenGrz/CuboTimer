@@ -12,6 +12,10 @@ export type Found = {
   down: Point;
   /** How many of the nine were seen as separate squares; the rest are filled in. */
   seen: number;
+  /** How many have a strong colour, which neither a shirt nor a wall has. */
+  vivid: number;
+  /** Sure to be a cube even with no colours: the gaps between its pieces were seen. */
+  gaps: boolean;
 };
 
 type Blob = { x: number; y: number; area: number; side: number };
@@ -20,26 +24,503 @@ type Blob = { x: number; y: number; area: number; side: number };
 const EDGES = [9, 16, 28];
 
 /**
- * Finds a side of a cube with the idea of qbr and similar projects (look for nine squares set around
- * one), without their contour library: flat patches between edges are the stickers, and a patch is
- * square if it fills the box its own spread says it should.
+ * Finds a side of a cube in two steps. First, places it may be: flat patches between edges that are square
+ * (the idea of qbr and similar projects, without their contour library), taken by twos and threes as part
+ * of a grid of nine. Then each grid is laid on the picture and judged as a whole: nine flat cells, an edge
+ * all round and an edge wherever two neighbours differ. That way a cube without black borders counts too,
+ * where neighbours of one colour melt into one patch, and so does one with a finger over a corner.
+ * `before` is where it was a moment ago: it is tried first, which keeps it steady while it moves.
  */
-export function findSide(img: Frame): Found | null {
+export function findSide(img: Frame, before?: Found | null): Found | null {
   const grad = edges(img);
-  let best: { fit: Fit; score: number } | null = null;
-  const all: Blob[] = [];
-  for (const limit of EDGES) {
-    const blobs = squares(grad, img.width, img.height, limit);
-    all.push(...blobs);
-    const fit = lattice(blobs, img);
-    if (fit && (!best || fit.score > best.score))
-      best = { fit, score: fit.score };
+  const each = EDGES.map((limit) =>
+    squares(grad, img.width, img.height, limit),
+  );
+  const blobs = unique(each.flat());
+  // Six or more squares in their place leave no doubt.
+  let clear: Fit | null = null;
+  for (const list of [...each, blobs]) {
+    const fit = lattice(list, img);
+    if (fit && (!clear || fit.score > clear.score)) clear = fit;
   }
-  // One sticker may only stand out at another limit: try with all of them together.
-  const mixed = lattice(unique(all), img);
-  if (mixed && (!best || mixed.score > best.score + 0.5))
-    best = { fit: mixed, score: mixed.score };
-  return best && describe(img, best.fit);
+  if (clear) return describe(img, { ...clear, flat: clear.seen });
+  const look = (g: Grid) => judge(img, grad, g);
+  if (before) {
+    const g = settle(
+      { centre: before.cells[4]!.at, right: before.right, down: before.down },
+      look,
+      0.14,
+    );
+    if (g.score > STAY && !straddles(img, grad, g)) return describe(img, g);
+  }
+  const top: Judged[] = [];
+  const tried = new Set<string>();
+  const attempt = (g: Grid) => {
+    const { centre: c, right: u, down: v } = g;
+    // The same grid comes up from each of its squares.
+    const key = [c.x, c.y, u.x * 2, u.y * 2, v.x * 2, v.y * 2]
+      .map((n) => Math.round(n / 3))
+      .join();
+    if (tried.has(key) || !flattish(img, g)) return;
+    tried.add(key);
+    const seen = look(g);
+    if (seen.score < 5 || (top.length > 5 && seen.score <= top.at(-1)!.score))
+      return;
+    top.push(seen);
+    top.sort((a, b) => b.score - a.score);
+    top.length = Math.min(top.length, 6);
+  };
+  for (const g of grids(blobs)) attempt(g);
+  if (!top.length || top[0]!.score < FOUND)
+    for (const g of coloured(img)) attempt(g);
+  let best: Judged | null = null;
+  for (const g of top) {
+    const fine = settle(g, look, 0.07);
+    fine.score += 0.35 * squaresIn(blobs, fine);
+    if (
+      fine.score > (best?.score ?? FOUND + 0.4) &&
+      !straddles(img, grad, fine)
+    )
+      best = fine;
+  }
+  return best && describe(img, best);
+}
+
+/** The centre of a side and one sticker to the right and down. */
+type Grid = { centre: Point; right: Point; down: Point };
+/** Of 15: nine for the cells, five for the edge round them and a little for the size. */
+type Judged = Grid & { score: number; flat: number; gaps?: boolean };
+const FOUND = 11.6;
+const STAY = 10.9;
+/** The largest sticker, as a part of the height: the whole cube has to fit. */
+const MOST = 0.24;
+
+const len = (p: Point) => Math.hypot(p.x, p.y);
+
+const ANGLES = [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, 0.7];
+
+/** Grids of nine that go through two or three of the squares. */
+function* grids(blobs: Blob[]): Generator<Grid> {
+  const all = blobs.slice(0, 40);
+  // A finished side without borders is one large square.
+  for (const c of all) {
+    if (c.side < 36) continue;
+    for (const part of [3, 2.8])
+      for (const angle of ANGLES) {
+        const [x, y] = [
+          (c.side / part) * Math.cos(angle),
+          (c.side / part) * Math.sin(angle),
+        ];
+        yield { centre: c, right: { x, y }, down: { x: -y, y: x } };
+      }
+  }
+  for (const c of all) {
+    const near = all.filter((b) => {
+      const k = b.side / c.side;
+      const d = Math.hypot(b.x - c.x, b.y - c.y);
+      return (
+        b !== c && k > 0.62 && k < 1.6 && d > 0.8 * c.side && d < 3.1 * c.side
+      );
+    });
+    const axes: [Point, Point][] = [];
+    for (const p of near) {
+      const d = { x: p.x - c.x, y: p.y - c.y };
+      // As if the side faced the camera: the other axis is this one turned. In line, two apart or across.
+      for (const u of [
+        d,
+        { x: d.x / 2, y: d.y / 2 },
+        { x: (d.x + d.y) / 2, y: (d.y - d.x) / 2 },
+      ]) {
+        const k = len(u) / c.side;
+        if (k > 0.95 && k < 1.55) axes.push([u, { x: -u.y, y: u.x }]);
+      }
+      if (len(d) > 2.1 * c.side) continue;
+      for (const q of near) {
+        const v = { x: q.x - c.x, y: q.y - c.y };
+        const k = len(v) / len(d);
+        if (len(v) > 2.1 * c.side || k > 1.8 || k < 0.55) continue;
+        if (Math.abs(d.x * v.x + d.y * v.y) < 0.5 * len(d) * len(v))
+          axes.push([d, v]);
+      }
+    }
+    for (const axis of axes) {
+      const straight = upright(...axis);
+      if (!straight) continue;
+      const [u, v] = straight;
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          yield {
+            centre: { x: c.x + i * u.x + j * v.x, y: c.y + i * u.y + j * v.y },
+            right: u,
+            down: v,
+          };
+    }
+  }
+}
+
+/**
+ * Whether a pixel has the colour of a sticker that is not white: strong, and not the one of skin, which is a
+ * pale orange.
+ */
+export function vivid(r: number, g: number, b: number): boolean {
+  const most = Math.max(r, g, b);
+  const least = Math.min(r, g, b);
+  const strong = (most - least) / most;
+  if (most < 40 || strong < 0.3) return false;
+  const warm = r === most && g >= b;
+  return !(warm && strong < 0.6 && g < 0.86 * r);
+}
+
+/**
+ * Grids over the patches of strong colour. In a cube without borders whole rows melt together and with the
+ * fingers, so there may be no square to start from; but next to a wall or a shirt its colours stand out.
+ */
+function* coloured({ data, width, height }: Frame): Generator<Grid> {
+  const T = 4;
+  const [w, h] = [Math.floor(width / T), Math.floor(height / T)];
+  const on = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let n = 0;
+      for (const [a, b] of [
+        [0, 0],
+        [2, 0],
+        [0, 2],
+        [2, 2],
+      ] as const) {
+        const p = ((y * T + b) * width + x * T + a) * 4;
+        if (vivid(data[p]!, data[p + 1]!, data[p + 2]!)) n++;
+      }
+      if (n > 2) on[y * w + x] = 1;
+    }
+  const patches: number[][] = [];
+  for (let s = 0; s < on.length; s++) {
+    if (on[s] !== 1) continue;
+    const list = [s];
+    on[s] = 2;
+    for (let k = 0; k < list.length; k++) {
+      const p = list[k]!;
+      const x = p % w;
+      for (const q of [x ? p - 1 : p, x < w - 1 ? p + 1 : p, p - w, p + w])
+        if (on[q] === 1) {
+          on[q] = 2;
+          list.push(q);
+        }
+    }
+    if (list.length > 14) patches.push(list);
+  }
+  patches.sort((a, b) => b.length - a.length);
+  for (const list of patches.slice(0, 2)) {
+    const spots = list.filter((_, k) => k % 2 === 0 || list.length < 80);
+    for (const cells of [9, 7, 5, 4]) {
+      const step = Math.sqrt((list.length * T * T) / cells);
+      if (step < 0.05 * height || step > MOST * height) continue;
+      for (const angle of ANGLES) {
+        const right = { x: step * Math.cos(angle), y: step * Math.sin(angle) };
+        const down = { x: -right.y, y: right.x };
+        for (const p of spots)
+          yield {
+            centre: { x: (p % w) * T + 2, y: Math.floor(p / w) * T + 2 },
+            right,
+            down,
+          };
+      }
+    }
+  }
+}
+
+/** The same two axes named so that one goes right and the other down. */
+function upright(a: Point, b: Point): [Point, Point] | null {
+  const flip = (p: Point) => ({ x: -p.x, y: -p.y });
+  let [u, v] = Math.abs(a.x) >= Math.abs(b.x) ? [a, b] : [b, a];
+  if (u.x < 0) u = flip(u);
+  if (v.y < 0) v = flip(v);
+  return u.x * v.y - u.y * v.x > 0.45 * len(u) * len(v) ? [u, v] : null;
+}
+
+// The points of a cell looked at, as fractions of a sticker. The first five are enough for a quick no.
+const DOTS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [-0.2, -0.2],
+  [0.2, 0.2],
+  [0.2, -0.2],
+  [-0.2, 0.2],
+  [-0.28, 0],
+  [0.28, 0],
+  [0, -0.28],
+  [0, 0.28],
+  [-0.28, -0.28],
+  [0.28, 0.28],
+  [0.28, -0.28],
+  [-0.28, 0.28],
+];
+const ALONG = [-0.28, 0, 0.28];
+const ACROSS = [-0.07, 0, 0.07];
+const spots = new Int32Array(DOTS.length);
+const mids = new Int32Array(9);
+
+const apart = (d: Uint8ClampedArray, p: number, q: number) =>
+  Math.abs(d[p]! - d[q]!) +
+  Math.abs(d[p + 1]! - d[q + 1]!) +
+  Math.abs(d[p + 2]! - d[q + 2]!);
+
+/** Whether most cells are one colour, looking at a few points: throws out nearly all the wrong places. */
+function flattish({ data, width, height }: Frame, g: Grid): boolean {
+  const { centre: c, right: u, down: v } = g;
+  let bad = 0;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      let mid = -1;
+      let off = 0;
+      for (let k = 0; k < 5; k++) {
+        const a = i + DOTS[k]![0] * 1.2;
+        const b = j + DOTS[k]![1] * 1.2;
+        const x = Math.round(c.x + a * u.x + b * v.x);
+        const y = Math.round(c.y + a * u.y + b * v.y);
+        if (x < 1 || y < 1 || x >= width - 1 || y >= height - 1) return false;
+        const p = (y * width + x) * 4;
+        if (k === 0) mid = p;
+        else if (apart(data, mid, p) > 75) off++;
+      }
+      if (off > 1 && ++bad > 2) return false;
+    }
+  return true;
+}
+
+/** How much a place looks like a side of a cube. */
+function judge(img: Frame, grad: Uint8Array, g: Grid): Judged {
+  const { width, height, data } = img;
+  const { centre, right: u, down: v } = g;
+  const none = { ...g, score: 0, flat: 0 };
+  const [lu, lv] = [len(u), len(v)];
+  if (
+    Math.min(lu, lv) < 0.05 * height ||
+    Math.max(lu, lv) > MOST * height ||
+    Math.max(lu, lv) > 1.9 * Math.min(lu, lv) ||
+    Math.abs(u.x * v.x + u.y * v.y) > 0.6 * lu * lv
+  )
+    return none;
+  const at = (a: number, b: number): number => {
+    const x = Math.round(centre.x + a * u.x + b * v.x);
+    const y = Math.round(centre.y + a * u.y + b * v.y);
+    return x < 1 || y < 1 || x >= width - 1 || y >= height - 1
+      ? -1
+      : y * width + x;
+  };
+  let flat = 0;
+  for (let n = 0; n < 9; n++) {
+    const i = (n % 3) - 1;
+    const j = ((n / 3) | 0) - 1;
+    for (let k = 0; k < DOTS.length; k++) {
+      const p = at(i + DOTS[k]![0], j + DOTS[k]![1]);
+      if (p < 0) return none;
+      spots[k] = p * 4;
+    }
+    // The colour of the cell is the one of its points most others are like, so a logo is not it.
+    let most = -1;
+    for (let k = 0; k < 3; k++) {
+      let same = 0;
+      for (const q of spots) if (apart(data, spots[k]!, q) < 66) same++;
+      if (same > most) {
+        most = same;
+        mids[n] = spots[k]!;
+      }
+    }
+    const m = mids[n]!;
+    // The plastic between stickers is flat too, but black.
+    if (Math.max(data[m]!, data[m + 1]!, data[m + 2]!) > 50)
+      flat += Math.min(1, most / 11);
+    if (flat < n - 1.5) return none;
+  }
+  /** How strong the edge is along one side of a cell, 0 to 1. */
+  const edge = (a: number, b: number, across: boolean): number => {
+    let s = 0;
+    for (const t of ALONG) {
+      let m = 0;
+      for (const o of ACROSS) {
+        const p = across ? at(a + o, b + t) : at(a + t, b + o);
+        if (p >= 0) m = Math.max(m, grad[p]!);
+      }
+      s += Math.min(1, m / 22);
+    }
+    return s / ALONG.length;
+  };
+  let round = 0;
+  let open = 0;
+  for (const [d, across] of [
+    [-1.5, true],
+    [1.5, true],
+    [-1.5, false],
+    [1.5, false],
+  ] as const) {
+    let side = 0;
+    for (let k = -1; k <= 1; k++)
+      side += across ? edge(d, k, true) : edge(k, d, false);
+    round += side;
+    // A border that is hardly there on one of the four sides: it is off by a row.
+    if (side < 1.4) open++;
+  }
+  let inner = 0;
+  let pairs = 0;
+  for (let k = 0; k < 3; k++)
+    for (let n = 0; n < 2; n++) {
+      if (apart(data, mids[k * 3 + n]!, mids[k * 3 + n + 1]!) > 60) {
+        pairs++;
+        inner += 1 - edge(n - 0.5, k - 1, true);
+      }
+      if (apart(data, mids[n * 3 + k]!, mids[n * 3 + 3 + k]!) > 60) {
+        pairs++;
+        inner += 1 - edge(k - 1, n - 0.5, false);
+      }
+    }
+  // Without colours side by side it may as well be a shirt or a wall. What only a cube has are the dark gaps
+  // where the rounded corners of four pieces meet.
+  let gaps = 0;
+  if (pairs < 3) {
+    const light = (p: number) => data[p]! + data[p + 1]! + data[p + 2]!;
+    for (const a of [-0.5, 0.5])
+      for (const b of [-0.5, 0.5]) {
+        const p = at(a, b);
+        if (p < 0) continue;
+        let dark = Infinity;
+        for (let y = -2; y <= 2; y++)
+          for (let x = -2; x <= 2; x++)
+            dark = Math.min(dark, light((p + y * width + x) * 4) || 0);
+        const n = (a > 0 ? 1 : 0) + (b > 0 ? 3 : 0);
+        const round = [n, n + 1, n + 3, n + 4].map((k) => light(mids[k]!));
+        if (Math.min(...round) - dark > 70) gaps++;
+      }
+    if (gaps < 3 || Math.max(lu, lv) > 1.35 * Math.min(lu, lv)) return none;
+  }
+  return {
+    ...g,
+    flat,
+    gaps: gaps > 2,
+    score:
+      flat +
+      (5 * round) / 12 -
+      0.8 * inner +
+      5 * Math.min(0.25, Math.min(lu, lv) / height) -
+      // All of one colour: a finished side, or just as well a shirt. It has to be perfect.
+      (pairs ? 0 : 0.3) -
+      1.3 * open,
+  };
+}
+
+/** Moves a grid by small steps while it fits better. */
+function settle(from: Grid, look: (g: Grid) => Judged, reach: number): Judged {
+  let best = look(from);
+  for (let k = reach; k > 0.012; k /= 2)
+    for (let again = 0; again < 3; again++) {
+      const old = best;
+      const { centre: c, right: u, down: v } = best;
+      const s = (len(u) + len(v)) / 2;
+      const add = (p: Point, x: number, y: number) => ({
+        x: p.x + x * s,
+        y: p.y + y * s,
+      });
+      const tries: Grid[] = [];
+      for (const d of [k, -k]) {
+        tries.push(
+          { centre: add(c, d, 0), right: u, down: v },
+          { centre: add(c, 0, d), right: u, down: v },
+          { centre: c, right: add(u, d * 0.6, 0), down: v },
+          { centre: c, right: add(u, 0, d * 0.6), down: v },
+          { centre: c, right: u, down: add(v, d * 0.6, 0) },
+          { centre: c, right: u, down: add(v, 0, d * 0.6) },
+          {
+            centre: c,
+            right: { x: u.x * (1 + d * 0.6), y: u.y * (1 + d * 0.6) },
+            down: { x: v.x * (1 + d * 0.6), y: v.y * (1 + d * 0.6) },
+          },
+          {
+            centre: c,
+            right: add(u, (-d * 0.6 * u.y) / s, (d * 0.6 * u.x) / s),
+            down: add(v, (-d * 0.6 * v.y) / s, (d * 0.6 * v.x) / s),
+          },
+        );
+      }
+      for (const t of tries) {
+        const g = look(t);
+        if (g.score > best.score) best = g;
+      }
+      if (best === old) break;
+    }
+  return best;
+}
+
+/** How many of the nine cells are a square patch of their own. */
+const squaresIn = (blobs: Blob[], { centre: c, right: u, down: v }: Grid) => {
+  const step = (len(u) + len(v)) / 2;
+  let n = 0;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const x = c.x + i * u.x + j * v.x;
+      const y = c.y + i * u.y + j * v.y;
+      if (
+        blobs.some(
+          (b) =>
+            Math.abs(b.x - x) < 0.18 * step &&
+            Math.abs(b.y - y) < 0.18 * step &&
+            b.side > 0.55 * step &&
+            b.side < 1.1 * step,
+        )
+      )
+        n++;
+    }
+  return n;
+};
+
+/** A fourth row as big as the others, with its own edge: it is half of one side and half of another. */
+function straddles(img: Frame, grad: Uint8Array, g: Grid): boolean {
+  const { centre: c, right: u, down: v } = g;
+  const at = (a: number, b: number): number => {
+    const x = Math.round(c.x + a * u.x + b * v.x);
+    const y = Math.round(c.y + a * u.y + b * v.y);
+    return x < 1 || y < 1 || x >= img.width - 1 || y >= img.height - 1
+      ? -1
+      : y * img.width + x;
+  };
+  for (const d of [2, -2])
+    for (const turned of [false, true]) {
+      const spot = (a: number, b: number) => (turned ? at(b, a) : at(a, b));
+      const edge = (a: number, b: number, along: boolean) => {
+        let s = 0;
+        for (const t of ALONG) {
+          let m = 0;
+          for (const o of [-0.16, -0.08, 0, 0.08, 0.16]) {
+            const p = along ? spot(a + t, b + o) : spot(a + o, b + t);
+            if (p >= 0) m = Math.max(m, grad[p]!);
+          }
+          s += Math.min(1, m / 22);
+        }
+        return s / ALONG.length;
+      };
+      let flat = 0;
+      let colour = 0;
+      for (let k = -1; k <= 1; k++) {
+        const mid = spot(d, k);
+        if (mid < 0) break;
+        let off = 0;
+        for (const [a, b] of DOTS) {
+          const p = spot(d + a, k + b);
+          if (p < 0 || apart(img.data, mid * 4, p * 4) > 75) off++;
+        }
+        if (off < 4) flat++;
+        const m = mid * 4;
+        if (vivid(img.data[m]!, img.data[m + 1]!, img.data[m + 2]!)) colour++;
+      }
+      if (flat < 2 || colour < 2) continue;
+      const end = d * 1.22;
+      const round =
+        edge(end, -1, false) +
+        edge(end, 0, false) +
+        edge(end, 1, false) +
+        edge(d, -1.5, true) +
+        edge(d, 1.5, true);
+      if (round > 3) return true;
+    }
+  return false;
 }
 
 /** The strongest colour step from each pixel to the ones round it, on a slightly blurred picture. */
@@ -88,7 +569,7 @@ function squares(
   const stack = new Int32Array(grad.length);
   const out: Blob[] = [];
   const small = (height * 0.028) ** 2;
-  const large = (height * 0.26) ** 2;
+  const large = (height * 3 * MOST) ** 2;
   const from = new Int16Array(height);
   const to = new Int16Array(height);
   const reset = (y: number) => {
@@ -175,6 +656,7 @@ function unique(blobs: Blob[]): Blob[] {
 }
 
 type Fit = {
+  gaps?: boolean;
   centre: Point;
   right: Point;
   down: Point;
@@ -326,7 +808,8 @@ function solve3(m: number[][], r: number[]): number[] | null {
 const middle = (l: number[]): number => l.sort((a, b) => a - b)[l.length >> 1]!;
 
 /** The colour of each cell: the middle one of a patch, so glare and a logo do not count. */
-function describe(img: Frame, f: Fit): Found {
+function describe(img: Frame, f: Judged): Found {
+  let strong = 0;
   const cells = [-1, 0, 1].flatMap((j) =>
     [-1, 0, 1].map((i) => {
       const at = {
@@ -347,8 +830,16 @@ function describe(img: Frame, f: Fit): Found {
         number,
         number,
       ];
+      if (vivid(r, g, b)) strong++;
       return { at, color: toLab(r, g, b) };
     }),
   );
-  return { cells, right: f.right, down: f.down, seen: f.seen };
+  return {
+    cells,
+    right: f.right,
+    down: f.down,
+    seen: Math.round(f.flat),
+    vivid: strong,
+    gaps: f.gaps ?? false,
+  };
 }

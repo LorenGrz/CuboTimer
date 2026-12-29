@@ -88,7 +88,7 @@ export function CaseGrid({
                     key={c.id}
                     type="button"
                     onClick={() => setOpen(c)}
-                    className="flex flex-col items-center gap-2 rounded-2xl bg-mesa p-3 transition active:scale-[0.97]"
+                    className="flex flex-col items-center gap-2 rounded-2xl bg-mesa p-3 transition duration-200 hover:-translate-y-1 hover:bg-veta active:translate-y-0 active:scale-[0.97]"
                   >
                     <Diagram c={c} className="w-24" />
                     <span className="text-sm font-medium">{caseName(c)}</span>

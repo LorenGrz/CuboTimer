@@ -3,12 +3,12 @@ import {
   advance,
   cubeOf,
   finished,
-  freeCoach,
   hear,
   newCoach,
   place,
   replan,
 } from "./coach";
+import { DEFAULT_REFS } from "./vision/color";
 import { caseStart, LAST_LAYER } from "./cases";
 import { hasF2L, isSolved, run, SOLVED, tokens } from "./cube";
 import { solveCfop } from "./solve";
@@ -39,19 +39,18 @@ describe("coach", () => {
     expect(again.mistakes).toBe(1);
   });
 
-  it("should leave the pairs to the solver and show the case when the last layer is left", () => {
-    const steps = solveCfop(start).filter(
-      (s) => s.phase === "cross" || s.phase === "f2l",
+  it("should not ask again for what the cube already has", () => {
+    const moves = solveCfop(start)
+      .filter((s) => s.phase === "cross" || s.phase === "f2l")
+      .flatMap((s) => s.moves);
+    // Read again after the solver did the cross and the pairs out of sight.
+    const c = hear(
+      newCoach(start, solveCfop(start)),
+      { type: "cube", cube: run(start, moves), refs: DEFAULT_REFS },
+      0,
     );
-    let c = freeCoach(start);
-    for (const move of steps.flatMap((s) => s.moves)) {
-      expect(c.free).toBe(true);
-      expect(finished(c)).toBe(false);
-      c = hear(c, { type: "wrong", move }, 0);
-    }
-    expect(c.free).toBe(false);
     expect(hasF2L(c.start)).toBe(true);
-    expect(c.steps[0]?.case).toBeDefined();
+    expect(c.steps.every((s) => s.case)).toBe(true);
     expect(c.mistakes).toBe(0);
   });
 

@@ -116,7 +116,7 @@ export function solveCross(cube: Cube): string[] {
 
 /* ---------- F2L ---------- */
 
-const SLOTS: readonly (readonly [Side, Side])[] = [
+export const SLOTS: readonly (readonly [Side, Side])[] = [
   ["F", "R"],
   ["R", "B"],
   ["B", "L"],
@@ -144,7 +144,7 @@ function findPair(cube: Cube, front: Letter, right: Letter): PairSpot {
   return { corner, edge };
 }
 
-const slotSolved = (cube: Cube, [a, b]: readonly [Side, Side]) => {
+export const slotSolved = (cube: Cube, [a, b]: readonly [Side, Side]) => {
   const x = NORMAL[a][0] + NORMAL[b][0];
   const z = NORMAL[a][2] + NORMAL[b][2];
   return [...cubieAt([x, -1, z]), ...cubieAt([x, 0, z])].every(

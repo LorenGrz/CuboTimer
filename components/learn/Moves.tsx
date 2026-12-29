@@ -30,7 +30,7 @@ export function Moves({
               disabled={!onJump}
               title={explainMove(m)}
               onClick={() => onJump?.(i + 1)}
-              className={`grid h-11 min-w-11 place-items-center rounded-xl px-2 text-lg transition ${look}`}
+              className={`grid h-11 min-w-11 place-items-center rounded-xl px-2 text-lg transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 ${look}`}
             >
               {m}
             </button>

@@ -14,13 +14,13 @@ export type FlatFaces = Record<Letter, readonly (Letter | null)[]>;
 /** The cube unfolded. What is not known yet is grey; with `onPaint` its stickers are buttons. */
 export function Flat({
   faces,
-  now,
+  dim = [],
   onPaint,
   className = "",
 }: {
   faces: FlatFaces;
-  /** The side being read. */
-  now?: Letter | undefined;
+  /** Sides that may have changed since they were seen. */
+  dim?: readonly Letter[];
   onPaint?: ((side: Letter, cell: number) => void) | undefined;
   className?: string;
 }) {
@@ -34,7 +34,7 @@ export function Flat({
         <div
           key={f}
           style={{ gridColumn: SPOT[f][0] + 1, gridRow: SPOT[f][1] + 1 }}
-          className={`grid aspect-square grid-cols-3 gap-[3%] rounded-lg p-[3%] transition-shadow ${f === now ? "shadow-[0_0_0_2px_var(--texto)]" : ""}`}
+          className={`grid aspect-square grid-cols-3 gap-[3%] rounded-lg p-[3%] transition-opacity duration-300 ${dim.includes(f) ? "opacity-35" : ""}`}
         >
           {faces[f].map((c, i) => {
             const style = { background: c ? COLOR[c] : "var(--veta)" };

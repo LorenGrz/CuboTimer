@@ -1,6 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { COLOR, LETTERS, turn, type Cube, type Letter } from "@/lib/learn/cube";
-import { drawArrow, polygons, type Turning } from "@/lib/learn/draw";
+import {
+  axesOf,
+  drawArrow,
+  onPicture,
+  polygons,
+  type Turning,
+} from "@/lib/learn/draw";
 import { arc } from "@/lib/learn/explain";
 import type { Pose } from "@/lib/learn/vision/pose";
 
@@ -69,8 +75,15 @@ export function Cube3D({
       g.fill();
       g.stroke();
     }
-    if (next && !turning)
-      drawArrow(g, arc(next), pose, 0, css.getPropertyValue("--texto"));
+    if (next && !turning) {
+      const axes = axesOf(pose, 0);
+      drawArrow(
+        g,
+        arc(next).map((p) => onPicture(axes, p)),
+        pose.size,
+        css.getPropertyValue("--texto"),
+      );
+    }
   });
 
   // The canvas is an outside system: it is drawn after each render, and frame by frame while a turn runs.

@@ -41,11 +41,28 @@ export const DEFAULT_REFS: Refs = {
   L: toLab(235, 115, 40),
 };
 
+/**
+ * The blues cubes are made of, from navy to sky blue: no other colour changes so much from one to another.
+ * A sky blue looks more like white than like navy, so it has to be known as a blue of its own.
+ */
+export const BLUES: readonly Lab[] = [
+  DEFAULT_REFS.F,
+  toLab(30, 120, 190),
+  toLab(45, 160, 200),
+  toLab(25, 80, 97),
+];
+
 // Light changes brightness much more than hue, so brightness counts less.
 const LIGHT = 0.35;
 
 export const distance2 = (a: Lab, b: Lab): number =>
   (LIGHT * (a[0] - b[0])) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+/** How far a colour is from a sticker of a cube not known yet, whichever its blue is. */
+export const usual2 = (lab: Lab, l: Letter): number =>
+  l === "F"
+    ? Math.min(...BLUES.map((b) => distance2(lab, b)))
+    : distance2(lab, DEFAULT_REFS[l]);
 
 /** 5 bits per channel: 32768 colours, enough for stickers and cheap to look up. */
 const SIZE = 1 << 15;

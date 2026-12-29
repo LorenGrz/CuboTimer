@@ -76,6 +76,10 @@ body {
     scrollbar-width: thin;
     scrollbar-color: var(--veta) transparent;
   }
+  /* What can be pressed says so with the hand. */
+  :is(a, button, summary, label, [role="tab"]):not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 :focus-visible {
@@ -186,6 +190,16 @@ body {
   animation: rise 360ms var(--ease-out-soft) both;
 }
 
+/* The phase being done now breathes. */
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+.breathe {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
 dialog.sheet {
   margin: auto auto 0;
   max-height: 90dvh;
@@ -241,6 +255,7 @@ dialog.sheet[open]::backdrop {
     transition: none;
   }
   .pulse,
+  .breathe,
   .rise {
     animation: none;
   }

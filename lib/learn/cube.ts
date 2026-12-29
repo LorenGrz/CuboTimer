@@ -181,6 +181,31 @@ export const CENTER = Object.fromEntries(
 export const centerAt = (cube: Cube, f: Letter): Letter =>
   letterAt(cube, CENTER[f]);
 
+/** The 24 ways to hold a cube, as turns of the whole of it. */
+const HOLDS: readonly (readonly string[])[] = [
+  [],
+  ["x"],
+  ["x2"],
+  ["x'"],
+  ["z"],
+  ["z'"],
+].flatMap((a) => [[], ["y"], ["y2"], ["y'"]].map((b) => [...a, ...b]));
+
+/** The same cube held as another one is: with the same centres on each side. */
+export function heldLike(cube: Cube, like: Cube): Cube {
+  const same = (c: Cube) =>
+    centerAt(c, "U") === centerAt(like, "U") &&
+    centerAt(c, "F") === centerAt(like, "F");
+  if (same(cube)) return cube;
+  for (const h of HOLDS) {
+    const c = run(cube, h);
+    if (same(c)) return c;
+  }
+  return cube;
+}
+/** The same cube with yellow up and blue in front. */
+export const upright = (cube: Cube): Cube => heldLike(cube, SOLVED);
+
 const matches = (cube: Cube, pick: (s: Sticker) => boolean) =>
   STICKERS.every(
     (s, i) => !pick(s) || letterAt(cube, i) === centerAt(cube, s.f),

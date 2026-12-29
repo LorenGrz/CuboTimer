@@ -28,6 +28,9 @@ import {
 /** What a cube would show the camera: the colour (index in LETTERS) of each of the 27 seen stickers. */
 type Look = Uint8Array;
 
+/** Where a side was seen: the middle of it and the pixels per sticker. */
+export type Hint = { x: number; y: number; size: number };
+
 export type Reading = {
   pose: Pose;
   /** 0 to 1: how much of what is seen the best guess explains. */
@@ -37,6 +40,7 @@ export type Reading = {
 };
 
 const N = 27;
+const WHITE = LETTERS.indexOf("D");
 /** Places finished with care when looking for the cube. */
 const KEEP = 10;
 /** Pixels per tile of the small copy it is looked for in. */
@@ -100,8 +104,22 @@ export class Tracker {
     );
   }
 
+  /** The cube was turned round as a whole: from now on it is seen from the corner where it looks like `seen`. */
+  goRound(cube: Cube, seen: Cube) {
+    const want = this.look(seen).join();
+    const to = CORNERS.find((c) => this.look(cube, c).join() === want);
+    if (to !== undefined) this.corner = to;
+  }
+
   /** Reads a frame. `guesses` are the cubes it may be now; the pose is fitted to whichever fits best. */
-  read(img: Frame, guesses: readonly Cube[]): Reading {
+  read(
+    img: Frame,
+    guesses: readonly Cube[],
+    /** Where a side was seen, to look only there; null not to look for it in this frame. */
+    hint?: Hint | null,
+    /** Something was turned out of sight: any guess may be seen from any corner. */
+    deep = false,
+  ): Reading {
     let looks = guesses.map((c) => this.look(c));
     let best = 0;
     let quality = 0;
@@ -111,7 +129,7 @@ export class Tracker {
       quality = this.quality(looks[best]!);
     };
     if (this.locked) this.refine(img, looks, 90, 1);
-    else if (this.search(img, guesses))
+    else if (hint !== null && this.search(img, guesses, hint, deep))
       looks = guesses.map((c) => this.look(c));
     measure();
     if (this.locked && quality < 0.75) {
@@ -214,10 +232,15 @@ export class Tracker {
   private quality(look: Look): number {
     let good = 0;
     let all = 0;
+    let colours = 0;
     for (let i = 0; i < N; i++) {
       all += this.weight[i]!;
-      if (this.cell[i * 6 + look[i]!]! > -1.3) good += this.weight[i]!;
+      if (this.cell[i * 6 + look[i]!]! <= -1.3) continue;
+      good += this.weight[i]!;
+      if (look[i] !== WHITE && this.weight[i]! > 0.2) colours++;
     }
+    // White alone may be a shirt.
+    if (colours < 6) return 0;
     // With a side almost out of view fewer stickers are explained: that is a worse reading, not a better one.
     return good / Math.max(all, 25);
   }
@@ -295,18 +318,25 @@ export class Tracker {
    * are finished with care. One lean per frame, so it keeps up with the camera: a few frames see it all.
    * True if it settled somewhere.
    */
-  private search(img: Frame, guesses: readonly Cube[]): boolean {
+  private search(
+    img: Frame,
+    guesses: readonly Cube[],
+    hint?: Hint,
+    deep = false,
+  ): boolean {
     // Once seen, the next moves too, since the hands went on. They come first: a turn of the whole cube that
     // is in the plan looks just like the cube seen from another corner, and then it is the move.
-    const wanted = [
-      ...(this.met ? guesses.slice(0, 5) : []).map((cube) => ({
-        cube,
-        corner: this.corner,
-      })),
-      ...CORNERS.filter((c) => !this.met || c !== this.corner).map(
-        (corner) => ({ cube: guesses[0]!, corner }),
-      ),
-    ];
+    const wanted = deep
+      ? CORNERS.flatMap((corner) => guesses.map((cube) => ({ cube, corner })))
+      : [
+          ...(this.met ? guesses.slice(0, 5) : []).map((cube) => ({
+            cube,
+            corner: this.corner,
+          })),
+          ...CORNERS.filter((c) => !this.met || c !== this.corner).map(
+            (corner) => ({ cube: guesses[0]!, corner }),
+          ),
+        ];
     const roll = [0, 0.3, -0.3][this.turn++ % 3]!;
     const { height, width } = this;
     this.pool(img);
@@ -314,9 +344,21 @@ export class Tracker {
     const top: { score: number; pose: Pose; k: number }[] = [];
     const [cos, sin] = [Math.cos(roll), Math.sin(roll)];
     const spots = this.spots;
-    for (const share of [0.07, 0.088, 0.11, 0.138, 0.172, 0.215]) {
-      const size = height * share;
-      const step = size * 0.8;
+    const sizes = hint
+      ? [0.85, 1, 1.15].map((k) => k * hint.size)
+      : [0.07, 0.088, 0.11, 0.138, 0.172, 0.215].map((k) => k * height);
+    for (const size of sizes) {
+      const edge = size * 1.8;
+      const reach = size * 1.7;
+      const [x0, x1, y0, y1] = hint
+        ? [
+            Math.max(edge, hint.x - reach),
+            Math.min(width - edge, hint.x + reach),
+            Math.max(edge, hint.y - reach),
+            Math.min(height - edge, hint.y + reach),
+          ]
+        : [edge, width - edge, edge, height - edge];
+      const step = size * (hint ? 0.55 : 0.8);
       for (const t of TRIES)
         for (const down of [false, true]) {
           const list = wanted.flatMap((w, k) =>
@@ -330,8 +372,8 @@ export class Tracker {
           ];
           const at = t.at.map(lean);
           const rim = t.rim.map(lean);
-          for (let y = size * 1.8; y < height - size * 1.8; y += step)
-            for (let x = size * 1.8; x < width - size * 1.8; x += step) {
+          for (let y = y0; y < y1; y += step)
+            for (let x = x0; x < x1; x += step) {
               for (let i = 0; i < N; i++)
                 spots[i] = tile(x + at[i]![0], y + at[i]![1]);
               for (const k of list) {

@@ -1,13 +1,21 @@
-import { isOriented, isSolved, hasF2L, run, type Cube } from "./cube";
-import { solveCfop, type Step } from "./solve";
-import type { FollowEvent } from "./vision/follow";
+import {
+  centerAt,
+  hasCross,
+  hasF2L,
+  heldLike,
+  isOriented,
+  isSolved,
+  run,
+  type Cube,
+  type Letter,
+} from "./cube";
+import { SLOTS, slotSolved, solveCfop, type Step } from "./solve";
+import type { EyeEvent } from "./vision/eye";
 
 /** A list of steps being done, with or without the camera telling where it goes. */
 export type Coach = {
   /** Changes with the plan, so the camera knows when to start on another one. */
   id: number;
-  /** The solver does the cross and the pairs their own way: turns are followed, none is wrong. */
-  free: boolean;
   steps: readonly Step[];
   plan: readonly string[];
   start: Cube;
@@ -26,7 +34,6 @@ let last = 0;
 export function newCoach(start: Cube, steps: readonly Step[]): Coach {
   return {
     id: ++last,
-    free: false,
     steps,
     plan: steps.flatMap((s) => s.moves),
     start,
@@ -51,7 +58,7 @@ export function place(c: Coach): { step: number; move: number } {
 }
 
 export const finished = (c: Coach) =>
-  !c.free && c.done >= c.plan.length && !c.wrong.length;
+  c.done >= c.plan.length && !c.wrong.length;
 
 export const cubeOf = (c: Coach): Cube =>
   run(run(c.start, c.plan.slice(0, c.done)), c.wrong);
@@ -71,18 +78,15 @@ export function advance(c: Coach, done: number, now: number): Coach {
   };
 }
 
-export function hear(c: Coach, e: FollowEvent, now: number): Coach {
+export function hear(c: Coach, e: EyeEvent, now: number): Coach {
   switch (e.type) {
+    case "cube":
+      // Turned out of sight, or another cube: what is left to do from there, with the clock running.
+      return onFrom(c, heldLike(e.cube, cubeOf(c)));
     case "move":
     case "back":
       return advance(c, e.done, now);
     case "wrong":
-      if (c.free)
-        return {
-          ...freeCoach(run(c.start, [e.move])),
-          since: c.since ?? now,
-          turns: c.turns + 1,
-        };
       return {
         ...c,
         since: c.since ?? now,
@@ -97,27 +101,42 @@ export function hear(c: Coach, e: FollowEvent, now: number): Coach {
   }
 }
 
-/** Follows a cube with no plan until the last layer is all that is left; then its case comes up. */
-export const freeCoach = (cube: Cube): Coach =>
-  stageOf(cube) === "f2l"
-    ? { ...newCoach(cube, []), free: true }
-    : newCoach(cube, solveCfop(cube));
+const onFrom = (c: Coach, cube: Cube): Coach => ({
+  ...newCoach(cube, solveCfop(cube)),
+  since: c.since,
+  turns: c.turns,
+  mistakes: c.mistakes,
+});
 
-/** Another way from where the cube is now, keeping the clock and the count. */
-export function replan(c: Coach): Coach {
-  const cube = cubeOf(c);
-  return {
-    ...newCoach(cube, solveCfop(cube)),
-    since: c.since,
-    turns: c.turns,
-    mistakes: c.mistakes,
-  };
-}
+/** What is left from where the cube is now, whatever was done to get there; the clock and the count go on. */
+export const replan = (c: Coach): Coach => onFrom(c, cubeOf(c));
 
-/** What is left to do, for a solver who finds the cross and the pairs alone. */
+/** The first thing left to do. */
 export function stageOf(cube: Cube): "f2l" | "oll" | "pll" | "done" {
   if (isSolved(cube)) return "done";
   if (isOriented(cube)) return "pll";
   if (hasF2L(cube)) return "oll";
   return "f2l";
+}
+
+export type Pair = { colors: readonly [Letter, Letter]; done: boolean };
+export const PHASES = ["cross", "f2l", "oll", "pll", "done"] as const;
+export type PhaseName = (typeof PHASES)[number];
+/** How far a cube is, phase by phase, whoever solved it and however. */
+export type Phases = {
+  /** The one being done now. */
+  now: PhaseName;
+  pairs: Pair[];
+};
+
+export function phasesOf(cube: Cube): Phases {
+  const stage = stageOf(cube);
+  const pairs = SLOTS.map((s) => ({
+    colors: [centerAt(cube, s[0]), centerAt(cube, s[1])] as const,
+    done: slotSolved(cube, s),
+  }));
+  return {
+    now: stage === "f2l" && !hasCross(cube) ? "cross" : stage,
+    pairs,
+  };
 }
