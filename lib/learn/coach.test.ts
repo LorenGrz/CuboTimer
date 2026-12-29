@@ -3,14 +3,23 @@ import {
   advance,
   cubeOf,
   finished,
-  freeCoach,
   hear,
+  hearNext,
   newCoach,
   place,
-  replan,
+  started,
+  topCoach,
 } from "./coach";
 import { caseStart, LAST_LAYER } from "./cases";
-import { hasF2L, isSolved, run, SOLVED, tokens } from "./cube";
+import {
+  centerAt,
+  hasF2L,
+  isSolved,
+  run,
+  SOLVED,
+  tokens,
+  upright,
+} from "./cube";
 import { solveCfop } from "./solve";
 
 const MIX = "D2 F R2 U' B L2 F' U2 R D' L U B2";
@@ -20,6 +29,7 @@ describe("coach", () => {
   it("should move through the steps and note when each one ended", () => {
     const steps = solveCfop(start);
     let c = newCoach(start, steps);
+    expect(place(c)).toEqual({ step: 0, move: 0 });
     const first = steps[0]!.moves.length;
     c = advance(c, first, 100);
     expect(place(c)).toEqual({ step: 1, move: 0 });
@@ -29,30 +39,18 @@ describe("coach", () => {
     expect(isSolved(cubeOf(c))).toBe(true);
   });
 
-  it("should offer another way from where a wrong turn left the cube", () => {
-    let c = newCoach(start, solveCfop(start));
-    c = hear(c, { type: "wrong", move: "B" }, 0);
-    expect(finished(c)).toBe(false);
-    const again = replan(c);
-    expect(again.start).toEqual(run(start, "B"));
-    expect(isSolved(run(again.start, again.plan))).toBe(true);
-    expect(again.mistakes).toBe(1);
-  });
-
-  it("should leave the pairs to the solver and show the case when the last layer is left", () => {
-    const steps = solveCfop(start).filter(
-      (s) => s.phase === "cross" || s.phase === "f2l",
+  it("should not ask again for what the cube already has", () => {
+    const moves = solveCfop(start)
+      .filter((s) => s.phase === "cross" || s.phase === "f2l")
+      .flatMap((s) => s.moves);
+    // Read again after the solver did the cross and the pairs out of sight.
+    const c = hear(
+      newCoach(start, solveCfop(start)),
+      { type: "cube", cube: run(start, moves) },
+      0,
     );
-    let c = freeCoach(start);
-    for (const move of steps.flatMap((s) => s.moves)) {
-      expect(c.free).toBe(true);
-      expect(finished(c)).toBe(false);
-      c = hear(c, { type: "wrong", move }, 0);
-    }
-    expect(c.free).toBe(false);
     expect(hasF2L(c.start)).toBe(true);
-    expect(c.steps[0]?.case).toBeDefined();
-    expect(c.mistakes).toBe(0);
+    expect(c.steps.every((s) => s.case)).toBe(true);
   });
 
   it("should know the case of each last layer", () => {
@@ -61,5 +59,56 @@ describe("coach", () => {
       expect(step?.phase).toBe(k.set);
       expect(isSolved(run(caseStart(k), tokens(k.alg)))).toBe(true);
     }
+  });
+});
+
+describe("topCoach", () => {
+  it("should keep the side in front and turn only the top to put any case as drawn", () => {
+    for (const k of LAST_LAYER)
+      for (const u of [[], ["U"], ["U2"], ["U'"]])
+        for (const front of ["F", "R", "B", "L"] as const) {
+          const cube = upright(run(caseStart(k), u));
+          const c = topCoach(cube, front)!;
+          expect(centerAt(c.start, "F")).toBe(front);
+          const step = c.steps.at(-1)!;
+          const before = c.steps.length > 1 ? c.steps[0]!.moves : [];
+          expect(before.every((m) => m.startsWith("U"))).toBe(true);
+          expect(before.length).toBeLessThan(2);
+          expect(step.moves.slice(0, tokens(step.case!.alg).length)).toEqual(
+            tokens(step.case!.alg),
+          );
+          expect(run(c.start, before)).toEqual(step.start);
+          const end = cubeOf(advance(c, c.plan.length, 0));
+          if (k.set === "oll")
+            expect(topCoach(end, front)?.steps.at(-1)!.phase ?? "pll").toBe(
+              "pll",
+            );
+          else expect(isSolved(end)).toBe(true);
+        }
+  });
+
+  it("should go on to the next case by itself, with the same side in front", () => {
+    const oll = LAST_LAYER.find((k) => k.id === "o17")!;
+    const c = topCoach(run(upright(caseStart(oll)), "U"), "B")!;
+    let next = c;
+    c.plan.forEach((move, i) => {
+      expect(started(next)).toBe(i > 1);
+      next = hearNext(next, [{ type: "move", move, done: i + 1 }], i)!;
+    });
+    if (!isSolved(cubeOf(next))) {
+      expect(next.steps.at(-1)!.phase).toBe("pll");
+      expect(centerAt(next.start, "F")).toBe("B");
+    }
+  });
+
+  it("should change to the case that was read, and let go if there is none", () => {
+    const [a, b] = [LAST_LAYER[0]!, LAST_LAYER[30]!].map((k) =>
+      upright(caseStart(k)),
+    ) as [typeof SOLVED, typeof SOLVED];
+    const c = topCoach(a, "F")!;
+    expect(
+      hearNext(c, [{ type: "cube", cube: b }], 0)!.steps.at(-1)!.case,
+    ).toBe(LAST_LAYER[30]);
+    expect(hearNext(c, [{ type: "cube", cube: start }], 0)).toBeNull();
   });
 });

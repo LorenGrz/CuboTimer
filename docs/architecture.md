@@ -28,12 +28,15 @@ worker makes it work offline after the first visit (ADR 0009).
 
 ## Key flows
 
-- Guided solve: a cube (scanned, mixed with a guide or from a scramble) → `solveCfop` → `Step[]` →
-  `Coach`. `Live` feeds frames to `Follower`, whose events move the coach; a finished step brings up the
-  next. With "La cruz y el F2L los hago yo" there is no plan until `stageOf` says the last layer is left.
-- Reading a turn: `Tracker` fits a 3D cube to the picture for the cubes it may be now (as it was, the next
-  moves of the plan, any single turn); `Follower` adds up the scores over frames and accepts one with a
-  clear lead.
+- Guided solve (`/aprender`): `Camera` feeds frames to `Watcher`, which holds the live state (cube, phase,
+  the side towards the solver); `nextCoach` picks the next pair or last layer case for that side, always
+  with turns of the top and never of the whole cube; `hearNext` moves it with the camera's events. The
+  cross is the solver's own: the guide starts when `WholeReader` has seen the four sides once.
+- Seeing the cube: `Fitter` fits a 3D cube of unknown colours to the picture and gives the odds of every
+  sticker in view. `Eye` hands that to the reader for the stage: `WholeReader` (whole cube, cross done),
+  `TopReader` (last layer, only arrangements that exist), `Plan` (which step of a known algorithm explains
+  the picture) and `Loose` (a turn or two nobody asked for). A case changes only when the picture no longer
+  fits the current one for a while; much longer half way in an algorithm.
 
 - Timing: space or a tap on the screen → `step(phase, press)` → `hold`; a timeout sends `tick`
   after the hold time → `ready`; release → `run`; any key or tap → `done` with the solve, which

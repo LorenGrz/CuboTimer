@@ -11,7 +11,6 @@ import {
   type Letter,
   type Vec,
 } from "./cube";
-import type { View } from "./vision/pose";
 
 const TURNS: Record<string, readonly [string, string, string]> = {
   // what turns, where a quarter goes, where a prime goes
@@ -51,22 +50,32 @@ export function explainMove(token: string): string {
 }
 
 /** The arc a move draws in the air round its layers, in cubies: where to push and which way. */
-export function arc(token: string, view: View = "mine", steps = 14): Vec[] {
+export function arc(
+  token: string,
+  /** Which way the camera is, from the middle of the cube. */
+  towards: Vec = [1, 1.1, 1.2],
+  steps = 14,
+): Vec[] {
   const { axis, layers, quarters } = layerOf(token);
   const sum = layers.reduce((a, b) => a + b, 0);
   const level = Math.sign(sum) * 1.05;
   const sweep = quarters === 2 ? 2.4 : quarters === 3 ? -1.2 : 1.2;
-  // Round the corner between the three sides in view: up, front and right, or up, back and left.
-  const middle =
-    view === "mine" ? 0.25 : axis === 0 ? 0.75 : axis === 1 ? 1.25 : -0.25;
-  return Array.from({ length: steps + 1 }, (_, i): Vec => {
-    const a = middle * Math.PI + (i / steps - 0.5) * sweep;
+  const point = (a: number): Vec => {
     const [c, s] = [Math.cos(a) * 2, Math.sin(a) * 2];
     // Growing angles are clockwise seen from the positive end, as in `rotate`.
     if (axis === 0) return [level, s, c];
     if (axis === 1) return [c, level, s];
     return [s, c, level];
-  });
+  };
+  // Round the edge, or across the side, that points most to the camera.
+  const near = (a: number) =>
+    point(a).reduce((sum, v, k) => sum + v * towards[k]!, 0);
+  const middle = [0, 1, 2, 3, 4, 5, 6, 7]
+    .map((q) => (q * Math.PI) / 4)
+    .reduce((a, b) => (near(b) > near(a) + 1e-6 ? b : a));
+  return Array.from({ length: steps + 1 }, (_, i) =>
+    point(middle + (i / steps - 0.5) * sweep),
+  );
 }
 
 const GROUP_NAME: Record<string, string> = {
@@ -161,8 +170,8 @@ export function pllMoves(c: Case, start: Cube): Top[] {
         const end = rotate(to as unknown as Vec, 1, k);
         if (end.join() !== p.join()) list.push([p, end]);
       }
-    // These two have several equally short pictures; these are the ones the video draws.
-    const tie = k <= ({ p8: 2, p21: 3 }[c.id] ?? 0);
+    // This one has several equally short pictures; this is the one the video draws.
+    const tie = k <= (c.id === "p21" ? 3 : 0);
     if (
       !best ||
       list.length < best.length ||

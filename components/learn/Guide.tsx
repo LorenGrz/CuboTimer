@@ -6,6 +6,7 @@ import { known, type Learn } from "@/lib/learn/progress";
 import { solveCfop, type Step } from "@/lib/learn/solve";
 import { Button, IconButton } from "@/components/ui";
 import { CaseGrid, Player } from "./Cases";
+import { FromSolved } from "./Ready";
 import { Run, seconds, type Result } from "./Run";
 
 const EXERCISE: Record<NonNullable<Lesson["exercise"]>, string> = {
@@ -18,13 +19,20 @@ type Props = {
   learn: Learn;
   onLearn: (patch: Partial<Learn>) => void;
   onPractice: (c: Case) => void;
+  onSolve: () => void;
+  /** The lesson open, by id. */
+  lesson: string | undefined;
+  onLesson: (id?: string) => void;
 };
 
 /** The path from the cross to racing: what to understand, what to try and which cases go with it. */
 export function Guide(props: Props) {
-  const [open, setOpen] = useState<Lesson | null>(null);
+  const { lesson, onLesson } = props;
+  const open = LESSONS.find((l) => l.id === lesson);
   if (open)
-    return <Read lesson={open} onBack={() => setOpen(null)} {...props} />;
+    return (
+      <Read key={open.id} open={open} onBack={() => onLesson()} {...props} />
+    );
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
@@ -45,8 +53,8 @@ export function Guide(props: Props) {
             <li key={l.id} className="border-t border-veta">
               <button
                 type="button"
-                onClick={() => setOpen(l)}
-                className="flex w-full items-center justify-between gap-4 py-5 text-left"
+                onClick={() => onLesson(l.id)}
+                className="group flex w-full items-center justify-between gap-4 py-5 text-left transition-[padding] duration-200 hover:pl-3 active:pl-4"
               >
                 <span>
                   <span className="block text-lg font-semibold">{l.title}</span>
@@ -87,13 +95,12 @@ function exercise(kind: NonNullable<Lesson["exercise"]>): Step[] {
 }
 
 function Read({
-  lesson,
+  open: lesson,
   onBack,
   ...props
-}: Props & { lesson: Lesson; onBack: () => void }) {
+}: Props & { open: Lesson; onBack: () => void }) {
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const { learn, onLearn } = props;
   const again = () => {
     setResult(null);
     setSteps(exercise(lesson.exercise!));
@@ -114,26 +121,22 @@ function Read({
         </div>
       </header>
       {steps ? (
-        <Run
-          start={SOLVED}
-          steps={steps}
-          view={learn.view}
-          camera={learn.camera}
-          onCamera={(camera) => onLearn({ camera })}
-          canReplan={lesson.exercise === "solve"}
-          onEnd={setResult}
-        >
-          <section className="rise flex flex-col gap-4">
-            <h2 className="font-display text-3xl">Hecho</h2>
-            {result && (
-              <p className="font-mono text-xl">{seconds(result.ms)} s</p>
-            )}
-            <p className="text-apagado">
-              Volvé a resolver el cubo antes de mezclar otra vez.
-            </p>
-            <Button onClick={again}>Otra mezcla</Button>
-          </section>
-        </Run>
+        <FromSolved key={steps[0]!.moves.join(" ")} onSolve={props.onSolve}>
+          {(onLost) => (
+            <Run start={SOLVED} steps={steps} onLost={onLost} onEnd={setResult}>
+              <section className="rise flex flex-col gap-4">
+                <h2 className="font-display text-3xl">Hecho</h2>
+                {result && (
+                  <p className="font-mono text-xl">{seconds(result.ms)} s</p>
+                )}
+                <p className="text-apagado">
+                  Volvé a resolver el cubo antes de mezclar otra vez.
+                </p>
+                <Button onClick={again}>Otra mezcla</Button>
+              </section>
+            </Run>
+          )}
+        </FromSolved>
       ) : (
         <>
           <div className="flex max-w-[68ch] flex-col gap-4 text-lg leading-relaxed">

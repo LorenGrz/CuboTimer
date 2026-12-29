@@ -18,7 +18,6 @@ describe("progress", () => {
   it("should keep a saved state as it was", () => {
     const l = {
       view: "mine" as const,
-      camera: false,
       perDay: 5,
       cards: { p1: { box: 2, due: 10, first: 7, best: 1800 } },
     };

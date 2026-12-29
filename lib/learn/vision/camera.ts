@@ -32,6 +32,11 @@ export async function openCamera(
   }
 }
 
+/** How long a camera may take to answer before saying so: one held by another app can hang without an error. */
+export const SLOW_MS = 5000;
+export const SLOW_TEXT =
+  "La cámara no responde. Cerrá las otras pestañas o apps que la estén usando y recargá la página.";
+
 /** The part of the video used, always 4:3 and centred: x, y, width, height. */
 export function crop(w: number, h: number): [number, number, number, number] {
   const k = Math.min(w / 4, h / 3);

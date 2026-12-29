@@ -42,12 +42,12 @@ export function Button({
 }: ButtonProps) {
   const look =
     variant === "primary"
-      ? "bg-texto text-fondo"
-      : "border border-veta text-texto";
+      ? "bg-texto text-fondo enabled:hover:shadow-[0_6px_20px_-6px_var(--texto)]"
+      : "border border-veta text-texto enabled:hover:border-apagado enabled:hover:bg-veta/40";
   return (
     <button
       type="button"
-      className={`h-13 rounded-2xl px-6 text-base font-semibold transition-transform duration-150 active:scale-[0.97] ${look} ${className}`}
+      className={`h-13 rounded-2xl px-6 text-base font-semibold transition duration-150 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.97] disabled:opacity-40 ${look} ${className}`}
       {...props}
     />
   );
@@ -70,7 +70,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`grid size-11 place-items-center rounded-full text-apagado transition hover:text-texto active:scale-90 ${className}`}
+      className={`grid size-11 place-items-center rounded-full text-apagado transition hover:bg-veta/50 hover:text-texto active:scale-90 ${className}`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -122,7 +122,7 @@ export function Segmented<T extends string | number>({
               if (next) onChange(next.value);
             })
           }
-          className="h-11 flex-1 rounded-xl text-sm font-medium text-apagado transition-colors aria-checked:bg-mesa aria-checked:text-texto aria-checked:shadow-[0_1px_0_var(--veta)]"
+          className="h-11 flex-1 rounded-xl text-sm font-medium text-apagado transition hover:text-texto active:scale-[0.97] aria-checked:bg-mesa aria-checked:text-texto aria-checked:shadow-[0_1px_0_var(--veta)]"
         >
           {o.label}
         </button>

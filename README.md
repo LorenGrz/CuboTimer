@@ -17,10 +17,9 @@ Live: https://lorengrz.github.io/CuboTimer/
 - Optional WCA inspection (15 s, warnings at 8 and 12 s, +2 and DNF), hold time, hidden running
   time, dark/light/system theme, 2 or 3 decimals, sound and vibration.
 
-- **Aprender** (`/aprender`): Fridrich (CFOP) from the cross to racing. Lessons, the 41 F2L, 57 OLL and
-  21 PLL cases with their drawing and a 3D cube, spaced practice, and guided solves. The camera reads the
-  cube, follows each turn (the front and the back too), and shows the case and its algorithm when it
-  comes up. The picture never leaves the device.
+- **Aprender** (`/aprender`): Fridrich (CFOP) with the camera. Do the cross, turn the cube round once, and it
+  guides the F2L pairs, OLL and PLL from the side you have in front, following every turn. Also the
+  41 F2L, 57 OLL and 21 PLL cases with their drawing, and practice. The picture never leaves the device.
 
 ## Stack
 

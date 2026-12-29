@@ -14,7 +14,6 @@ export type Card = {
 
 export type Learn = {
   view: View;
-  camera: boolean;
   perDay: number;
   cards: Record<string, Card>;
 };
@@ -28,7 +27,6 @@ export const KNOWN = 3;
 
 export const emptyLearn: Learn = {
   view: "facing",
-  camera: true,
   perDay: 3,
   cards: {},
 };
@@ -60,7 +58,6 @@ export function parseLearn(raw: unknown): Learn {
   }
   return {
     view: r.view === "mine" ? "mine" : "facing",
-    camera: r.camera !== false,
     perDay: num(r.perDay) && r.perDay > 0 ? r.perDay : emptyLearn.perDay,
     cards,
   };

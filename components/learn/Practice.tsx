@@ -13,6 +13,7 @@ import {
 } from "@/lib/learn/progress";
 import type { Step } from "@/lib/learn/solve";
 import { Button, Segmented } from "@/components/ui";
+import { FromSolved } from "./Ready";
 import { Run, seconds, type Result } from "./Run";
 
 type Deck = "today" | "weak" | "oll" | "pll" | "f2l";
@@ -62,11 +63,13 @@ export function Practice({
   learn,
   onLearn,
   only,
+  onSolve,
 }: {
   learn: Learn;
   onLearn: (patch: Partial<Learn>) => void;
   /** Start with this case alone. */
   only?: Case | undefined;
+  onSolve: () => void;
 }) {
   const [deck, setDeck] = useState<Deck>("today");
   const [queue, setQueue] = useState<Case[]>(() =>
@@ -130,53 +133,55 @@ export function Practice({
           <p className="text-sm text-apagado">
             {queue.length === 1 ? "Último caso" : `Quedan ${queue.length}`}
           </p>
-          <Run
-            start={SOLVED}
-            steps={now.steps}
-            view={learn.view}
-            camera={learn.camera}
-            onCamera={(camera) => onLearn({ camera })}
-            hide={learn.cards[now.c.id] !== undefined}
-            onEnd={(r, peeked) =>
-              setResult({
-                ...r,
-                grade:
-                  peeked || r.mistakes > 1
-                    ? "bad"
-                    : r.mistakes
-                      ? "doubt"
-                      : "good",
-              })
-            }
-          >
-            <section className="rise flex flex-col gap-5">
-              <h2 className="font-display text-3xl">
-                {caseName(now.c)}, listo
-              </h2>
-              {result && (
-                <p className="font-mono text-xl">
-                  {seconds(result.ms)} s
-                  {learn.cards[now.c.id]?.best
-                    ? ` · mejor ${seconds(learn.cards[now.c.id]!.best!)} s`
-                    : ""}
-                </p>
-              )}
-              <p className="text-apagado">¿Cómo te salió, sin mirar?</p>
-              <div className="flex flex-wrap gap-3">
-                {labels.map(({ g, text }) => (
-                  <Button
-                    key={g}
-                    variant={
-                      g === (result?.grade ?? "good") ? "primary" : "quiet"
-                    }
-                    onClick={() => rate(g)}
-                  >
-                    {text}
-                  </Button>
-                ))}
-              </div>
-            </section>
-          </Run>
+          <FromSolved key={now.c.id} onSolve={onSolve}>
+            {(onLost) => (
+              <Run
+                start={SOLVED}
+                steps={now.steps}
+                onLost={onLost}
+                hide={learn.cards[now.c.id] !== undefined}
+                onEnd={(r, peeked) =>
+                  setResult({
+                    ...r,
+                    grade:
+                      peeked || r.mistakes > 1
+                        ? "bad"
+                        : r.mistakes
+                          ? "doubt"
+                          : "good",
+                  })
+                }
+              >
+                <section className="rise flex flex-col gap-5">
+                  <h2 className="font-display text-3xl">
+                    {caseName(now.c)}, listo
+                  </h2>
+                  {result && (
+                    <p className="font-mono text-xl">
+                      {seconds(result.ms)} s
+                      {learn.cards[now.c.id]?.best
+                        ? ` · mejor ${seconds(learn.cards[now.c.id]!.best!)} s`
+                        : ""}
+                    </p>
+                  )}
+                  <p className="text-apagado">¿Cómo te salió, sin mirar?</p>
+                  <div className="flex flex-wrap gap-3">
+                    {labels.map(({ g, text }) => (
+                      <Button
+                        key={g}
+                        variant={
+                          g === (result?.grade ?? "good") ? "primary" : "quiet"
+                        }
+                        onClick={() => rate(g)}
+                      >
+                        {text}
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              </Run>
+            )}
+          </FromSolved>
         </>
       ) : (
         <section className="flex flex-col items-start gap-4 py-10">

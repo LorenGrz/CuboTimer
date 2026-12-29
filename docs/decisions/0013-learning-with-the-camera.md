@@ -17,17 +17,16 @@ tells every turn, the front and the back ones too, and shows the case and its al
 ## Decision
 
 - A route of its own, `/aprender`, loaded apart from the timer, with its own progress in localStorage.
-- Model-based tracking in plain TypeScript, no ML and no OpenCV. The cube's state is known (scanned, or
-  solved at the start), so each frame only asks which of a few next states explains the 27 stickers in
-  view. A turn of a hidden side shows in the rows it moves on the sides in view. The pose is a random
-  local search on a 320x240 frame, a few ms per frame.
+- Model-based tracking in plain TypeScript, no ML and no OpenCV. A 3D cube of unknown colours is fitted to
+  a 320x240 frame, so nothing has to be scanned one flat side at a time; the readers then add up what every
+  sticker looked like and keep only cubes that can exist. An algorithm under way is followed by which of
+  its steps explains the picture.
 - Two camera spots: across from the solver (webcam, sees the back) and on their side (a propped phone).
-- Colours start from typical stickers, are learnt from the picture when the cube is not found, and then
-  adapt slowly. Chroma is divided by lightness, so shade does not change it.
+- The cross is not guided. With it done, one turn of the whole cube is enough to read it, and the pairs, OLL
+  and PLL are guided from the side the solver has in front.
 - The solver is CFOP on purpose (optimal cross by table, pairs by search, one-look OLL and PLL): it
   teaches the method, not the shortest solution.
 - OLL and PLL are the ones of Cuby's video, with the typo of OLL 40 fixed. F2L cases are computed.
-- Everything works by hand too ("Ya lo hice"), for when there is no camera.
 
 ## Alternatives considered
 
@@ -37,8 +36,8 @@ tells every turn, the front and the back ones too, and shows the case and its al
 
 ## Consequences
 
-- Turning faster than about 5 per second skips states; with a plan it catches up, without one (free
-  cross and F2L) it can lose the cube, which then has to be scanned again.
-- Tuned and tested with a fake camera (`vision/scene.ts`), not with recorded footage: thresholds in
-  `follow.ts` and `track.ts` may need changes after use with real cubes and rooms.
+- Following a pair done the solver's own way can fail when turning fast; the cube is read again by turning
+  it round once.
+- Tuned with recorded footage of one stickerless cube in one room; tested in CI with a fake camera
+  (`vision/scene.ts`). Other cubes and rooms may need other thresholds in `eye.ts` and `fit.ts`.
 - Offline, the section works after it was opened once online.

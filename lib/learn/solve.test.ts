@@ -6,14 +6,11 @@ import {
   hasF2L,
   isOriented,
   isSolved,
-  letterAt,
-  LETTERS,
   run,
   SOLVED,
-  type Cube,
 } from "./cube";
 import { f2lCases } from "./f2l";
-import { CELLS, readAnyTurn, readCube, type Faces } from "./facelets";
+import { CELLS, facesOf, readAnyTurn, readCube } from "./facelets";
 import { fromScramble, solveCfop, solveCross } from "./solve";
 
 /** A repeatable random scramble. */
@@ -28,11 +25,6 @@ function scramble(seed: number, n = 25): string[] {
     () => "URFDLB"[rnd(6)]! + ["", "'", "2"][rnd(3)]!,
   );
 }
-
-const facesOf = (cube: Cube): Faces =>
-  Object.fromEntries(
-    LETTERS.map((f) => [f, CELLS[f].map((i) => letterAt(cube, i))]),
-  ) as Faces;
 
 describe("cases", () => {
   it("should have the 41, 57 and 21 cases, each solved by its algorithm", () => {
@@ -51,6 +43,11 @@ describe("cases", () => {
 });
 
 describe("solveCfop", () => {
+  it("should never turn the whole cube in an algorithm", () => {
+    for (const c of [...f2lCases(), ...LAST_LAYER])
+      expect(c.alg, c.id).not.toMatch(/[xyz]/);
+  });
+
   it("should solve any scramble and leave each phase done after its steps", () => {
     let total = 0;
     for (let seed = 1; seed <= 200; seed++) {

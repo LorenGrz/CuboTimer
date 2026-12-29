@@ -18,7 +18,8 @@ type Row = [string, "oll" | "pll", string, string, string, number];
 
 /**
  * The 57 OLL and 21 PLL as taught in Cuby's "Fridrich completo", with its numbers and algorithms.
- * OLL 40 fixes a typo on screen (its first r has no prime); solve.test.ts checks that each one works.
+ * The G and the J (p8 to p13) are the usual ones without turning the whole cube: where the case is drawn is
+ * how it is held, so no algorithm has an x, y or z. OLL 40 fixes a typo on screen (its first r has no prime); solve.test.ts checks that each one works.
  */
 const ROWS: readonly Row[] = [
   ["p1", "pll", "U", "Solo aristas", "R' U R' U' R' U' R' U R U R2", 2744],
@@ -47,7 +48,7 @@ const ROWS: readonly Row[] = [
     "pll",
     "G",
     "3 esquinas y 3 aristas",
-    "R L U2 R' L' y' R' U L' U2 R U' L",
+    "R2 U R' U R' U' R U' R2 U' D R' U R D'",
     3078,
   ],
   [
@@ -55,7 +56,7 @@ const ROWS: readonly Row[] = [
     "pll",
     "G",
     "3 esquinas y 3 aristas",
-    "R' U' R y R2 u R' U R U' R u' R2",
+    "R' U' R U D' R2 U R' U R U' R U' R2 D",
     3117,
   ],
   [
@@ -63,7 +64,7 @@ const ROWS: readonly Row[] = [
     "pll",
     "G",
     "3 esquinas y 3 aristas",
-    "y R2 u' R U' R U R' u R2 y R U' R'",
+    "R2 U' R U' R U R' U R2 U D' R U' R' D",
     3173,
   ],
   [
@@ -71,7 +72,7 @@ const ROWS: readonly Row[] = [
     "pll",
     "G",
     "3 esquinas y 3 aristas",
-    "y2 R U R' y' R2 u' R U' R' U R' u R2",
+    "R U R' U' D R2 U' R U' R' U R' U R2 D'",
     3257,
   ],
   [
@@ -79,7 +80,7 @@ const ROWS: readonly Row[] = [
     "pll",
     "J",
     "2 aristas y 2 esquinas contiguas",
-    "y R' U L' U2 R U' R' U2 R L",
+    "R' U L' U2 R U' R' U2 R L",
     3340,
   ],
   [
@@ -87,7 +88,7 @@ const ROWS: readonly Row[] = [
     "pll",
     "J",
     "2 aristas y 2 esquinas contiguas",
-    "y' L U' R U2 L' U L U2 R' L'",
+    "L U' R U2 L' U L U2 R' L'",
     3360,
   ],
   [
