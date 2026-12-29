@@ -4,6 +4,7 @@
 // offline worker (public/sw.js).
 import { build } from "esbuild";
 import { readdir, rm, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 const out = new URL("../public/cubing/", import.meta.url);
 await rm(out, { recursive: true, force: true });
@@ -12,14 +13,15 @@ await build({
     contents:
       'export { randomScrambleForEvent } from "cubing/scramble";\n' +
       'export { setSearchDebug } from "cubing/search";\n',
-    resolveDir: new URL("..", import.meta.url).pathname,
+    // Not URL.pathname: on Windows it is "/C:/…", which is no folder there.
+    resolveDir: fileURLToPath(new URL("..", import.meta.url)),
     sourcefile: "cubing.js",
   },
   bundle: true,
   splitting: true,
   format: "esm",
   minify: true,
-  outdir: out.pathname,
+  outdir: fileURLToPath(out),
   entryNames: "cubing",
   logLevel: "warning",
 });
