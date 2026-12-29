@@ -82,11 +82,6 @@ export class Watcher {
   };
   get = (): Live => this.live;
 
-  /** For tuning only. */
-  get debug() {
-    return this.eye.debug;
-  }
-
   follow(guide: Guide) {
     const { eye } = this;
     if (eye.id !== guide.id || !this.guide)
@@ -181,7 +176,9 @@ export class Watcher {
         ? isOriented(first)
           ? "pll"
           : "oll"
-        : null;
+        : eye.crossed
+          ? "f2l"
+          : null;
     const { facing, whole } = eye;
     const net = this.net(cube);
     const key = `${whole}|${Object.values(net).join("/")}|${phase}|${cube?.join() ?? ""}|${options.map((c) => c.join()).join("/")}|${facing}`;

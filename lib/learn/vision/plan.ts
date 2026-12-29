@@ -12,7 +12,7 @@ import type { Fit } from "./fit";
 import { SEEN } from "./pose";
 
 /** For each quarter the cube may be turned round, which position of the solver's cube is in each place in view. */
-const FROM = [0, 1, 2, 3].map((k) =>
+export const FROM = [0, 1, 2, 3].map((k) =>
   SEEN.map((i) => {
     const { p, n } = STICKERS[i]!;
     const to = rotate(n, 1, k);
@@ -87,14 +87,17 @@ export class Plan {
     return [best, round];
   }
 
-  /** The first cube of the list from the one now that shows all that is seen without doubt, if any. */
-  explains(fit: Fit): number | null {
+  /**
+   * The first cube of the list from the one now that shows all that is seen without doubt, if any. `slack` is the
+   * part of it that may be wrong.
+   */
+  explains(fit: Fit, slack = 1 / 8): number | null {
     const clear = clearOf(fit);
     if (clear.length < 8) return null;
     const end = Math.min(this.states.length - 1, this.done + AHEAD);
     for (let n = this.done; n <= end; n++)
       for (const look of this.looks[n]!)
-        if (off(clear, look) <= clear.length / 8) return n;
+        if (off(clear, look) <= clear.length * slack) return n;
     return null;
   }
 
@@ -158,9 +161,12 @@ export class Plan {
   }
 }
 
+/** A place in view and the colour seen there. */
+export type Clear = readonly [place: number, color: number];
+
 /** The stickers seen without doubt and their colour. */
-function clearOf(fit: Fit): [number, number][] {
-  const out: [number, number][] = [];
+export function clearOf(fit: Fit): Clear[] {
+  const out: Clear[] = [];
   for (let s = 0; s < 27; s++) {
     const o = fit.odds.subarray(s * 6, s * 6 + 6);
     const most = Math.max(...o);
@@ -172,7 +178,7 @@ function clearOf(fit: Fit): [number, number][] {
 const RED = LETTERS.indexOf("R");
 const ORANGE = LETTERS.indexOf("L");
 /** How many of them are another colour. In the shade red and orange are nearly the same. */
-const off = (clear: readonly [number, number][], look: Uint8Array): number =>
+export const off = (clear: readonly Clear[], look: Uint8Array): number =>
   clear.reduce((sum, [s, c]) => {
     const is = look[s]!;
     if (is === c) return sum;

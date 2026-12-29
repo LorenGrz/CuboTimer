@@ -3,6 +3,7 @@ import {
   at,
   centerAt,
   COLOR_NAME,
+  hasCross,
   hasF2L,
   isOriented,
   isSolved,
@@ -248,6 +249,105 @@ function planPair(start: Cube, k: number): PairPlan {
     .flatMap((s) => s.moves)
     .reduce((n, m) => n + (m.startsWith("y") ? 1.5 : 1), 0);
   return { steps, end: cube, cost };
+}
+
+/** The same moves without turning the whole cube: after a `y` what was on the right is in front, so F is said R. */
+export function still(moves: readonly string[]): string[] {
+  const ring = ["F", "R", "B", "L"];
+  let k = 0;
+  return moves.flatMap((m) => {
+    if (m[0] === "y") {
+      k = (k + (m === "y" ? 1 : m === "y2" ? 2 : 3)) % 4;
+      return [];
+    }
+    const i = ring.indexOf(m[0]!);
+    return [i === -1 ? m : ring[(i + k) % 4]! + m.slice(1)];
+  });
+}
+
+export type NextPair = {
+  /** The colours of its two sides, clockwise from above. */
+  colors: readonly [Letter, Letter];
+  steps: Step[];
+};
+
+const WAYS = FACE_MOVES.filter((m) => m[0] !== "D");
+
+/** Half way through a pair the cross is not whole: the few turns that bring it back, best with a pair in. */
+function closeCross(cube: Cube): string[] | null {
+  let best: { moves: string[]; done: number } | null = null;
+  let level = [{ at: cube, moves: [] as string[] }];
+  for (let depth = 0; depth < 3; depth++) {
+    level = level.flatMap(({ at: from, moves }) =>
+      WAYS.flatMap((m) =>
+        m[0] === moves.at(-1)?.[0]
+          ? []
+          : [{ at: turn(from, m), moves: [...moves, m] }],
+      ),
+    );
+    for (const { at: to, moves } of level) {
+      if (!hasCross(to)) continue;
+      const done = pairsDone(to);
+      if (!best || done > best.done) best = { moves, done };
+    }
+  }
+  return best && best.moves;
+}
+
+/**
+ * The easiest pair to do now, or the one of those colours if it is not done, without turning the cube: the side in
+ * front stays there. Null if the cross is not done or no pair is left.
+ */
+export function nextPair(
+  cube: Cube,
+  colors?: readonly [Letter, Letter],
+): NextPair | null {
+  if (!hasCross(cube)) {
+    const moves = closeCross(cube);
+    if (!moves) return null;
+    const after = run(cube, moves);
+    const then = nextPair(after, colors);
+    const pair = then?.colors ?? colors;
+    if (!pair) return null;
+    const step: Step = {
+      phase: "f2l",
+      title: `Pareja ${pairName(...pair)}`,
+      why: [],
+      moves,
+      start: cube,
+    };
+    return { colors: pair, steps: [step, ...(then?.steps ?? [])] };
+  }
+  const plans = SLOTS.flatMap((slot, k) => {
+    if (slotSolved(cube, slot)) return [];
+    const own = [centerAt(cube, slot[0]), centerAt(cube, slot[1])] as const;
+    return [{ colors: own, ...planPair(cube, k) }];
+  });
+  const mine = plans.find(
+    (p) => p.colors[0] === colors?.[0] && p.colors[1] === colors[1],
+  );
+  const best =
+    mine ??
+    plans.reduce<(typeof plans)[number] | null>(
+      (a, b) => (a && a.cost <= b.cost ? a : b),
+      null,
+    );
+  if (!best) return null;
+  let now = cube;
+  const steps = best.steps.map((step): Step => {
+    const start = now;
+    // A step may have brought the cube round: the next one is told from the side in front all the same.
+    const moves = still([...turnsBetween(cube, step.start), ...step.moves]);
+    now = run(now, moves);
+    return { ...step, start, moves };
+  });
+  return { colors: best.colors, steps };
+}
+
+/** The turn of the whole cube between two ways of holding it with the same side up. */
+function turnsBetween(a: Cube, b: Cube): readonly string[] {
+  const front = centerAt(b, "F");
+  return TO_FRONT.find((y) => centerAt(run(a, y), "F") === front)!;
 }
 
 /* ---------- Last layer ---------- */

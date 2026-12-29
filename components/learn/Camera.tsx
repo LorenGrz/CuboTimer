@@ -13,7 +13,6 @@ import type { Frame } from "@/lib/learn/vision/color";
 import type { View } from "@/lib/learn/vision/pose";
 import { Button } from "@/components/ui";
 import { Cube3D } from "./Cube3D";
-import { spy } from "./spy";
 import { useLive, useWatcher } from "./useWatcher";
 
 const CAMERA_ERROR: Record<CameraError, string> = {
@@ -48,10 +47,7 @@ export function Camera({ view, id }: { view: View; id: string }) {
   const mirrored = view === "facing";
 
   const look = useEffectEvent((img: Frame) => {
-    const t = performance.now();
-    const seen = watcher.read(img);
-    spy(img, seen, watcher, performance.now() - t);
-    const { outline } = seen;
+    const { outline } = watcher.read(img);
     const c = overlay.current;
     const g = c?.getContext("2d");
     if (!c || !g) return;

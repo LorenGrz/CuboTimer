@@ -4,7 +4,7 @@ import {
   cubeOf,
   finished,
   hear,
-  hearTop,
+  hearNext,
   newCoach,
   place,
   started,
@@ -93,7 +93,7 @@ describe("topCoach", () => {
     let next = c;
     c.plan.forEach((move, i) => {
       expect(started(next)).toBe(i > 1);
-      next = hearTop(next, [{ type: "move", move, done: i + 1 }], i);
+      next = hearNext(next, [{ type: "move", move, done: i + 1 }], i)!;
     });
     if (!isSolved(cubeOf(next))) {
       expect(next.steps.at(-1)!.phase).toBe("pll");
@@ -101,14 +101,14 @@ describe("topCoach", () => {
     }
   });
 
-  it("should change to the case that was read, and keep the one it had if it is none", () => {
+  it("should change to the case that was read, and let go if there is none", () => {
     const [a, b] = [LAST_LAYER[0]!, LAST_LAYER[30]!].map((k) =>
       upright(caseStart(k)),
     ) as [typeof SOLVED, typeof SOLVED];
     const c = topCoach(a, "F")!;
-    expect(hearTop(c, [{ type: "cube", cube: b }], 0).steps.at(-1)!.case).toBe(
-      LAST_LAYER[30],
-    );
-    expect(hearTop(c, [{ type: "cube", cube: start }], 0)).toEqual(c);
+    expect(
+      hearNext(c, [{ type: "cube", cube: b }], 0)!.steps.at(-1)!.case,
+    ).toBe(LAST_LAYER[30]);
+    expect(hearNext(c, [{ type: "cube", cube: start }], 0)).toBeNull();
   });
 });

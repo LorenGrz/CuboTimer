@@ -1,16 +1,28 @@
 import { useState, type ReactNode } from "react";
 import {
+  cubeOf,
   finished,
-  hearTop,
+  hearNext,
   place,
   started,
+  nextCoach,
   topCoach,
   type Coach,
 } from "@/lib/learn/coach";
-import { centerAt, COLOR, COLOR_NAME, isSolved } from "@/lib/learn/cube";
+import {
+  centerAt,
+  COLOR,
+  COLOR_NAME,
+  isSolved,
+  upright,
+  type Cube,
+  type Letter,
+} from "@/lib/learn/cube";
+import { f2lCases } from "@/lib/learn/f2l";
+import { CELLS } from "@/lib/learn/facelets";
 import { caseName, explainMove } from "@/lib/learn/explain";
 import type { EyeEvent } from "@/lib/learn/vision/eye";
-import { Diagram } from "./Diagram";
+import { Diagram, pairOf } from "./Diagram";
 import { Flat } from "./Flat";
 import { Fly } from "./Fly";
 import { Moves } from "./Moves";
@@ -21,9 +33,9 @@ const MOST = 6;
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
 /**
- * The end of a solve, with the real cube: the solver does the cross and the pairs as they like, and when they
- * are done the case of the last layer comes up with its algorithm, first to orient and then to permute. Once up
- * it stays until another case is read: losing sight of the cube half way is no reason to take it away.
+ * A solve from the cross on, with the real cube: each pair and then each case of the last layer comes up with its
+ * algorithm. Once up it stays until something else is read: losing sight of the cube half way is no reason to take
+ * it away. Whoever puts the pairs in some other way is followed all the same.
  */
 export function Solver({ mirrored }: { mirrored: boolean }) {
   const { fresh } = useLive();
@@ -41,7 +53,7 @@ function Now() {
   const [time, setTime] = useState<number | null>(null);
 
   if (!coach && cube && !isSolved(cube)) {
-    const next = topCoach(cube, facing);
+    const next = nextCoach(cube, facing);
     if (next) {
       setCoach(next);
       setTime(null);
@@ -54,7 +66,7 @@ function Now() {
     !started(coach) &&
     facing !== centerAt(coach.start, "F")
   ) {
-    const next = cube && topCoach(cube, facing);
+    const next = cube && nextCoach(cube, facing, coach);
     if (next) setCoach({ ...next, since: coach.since });
   }
 
@@ -64,15 +76,15 @@ function Now() {
         coach={coach}
         onEvents={(events) => {
           const now = performance.now();
-          const next = hearTop(coach, events, now, facing);
-          const solved = events.some(
-            (e) => e.type === "cube" && isSolved(e.cube),
-          );
-          if (solved || finished(next)) {
-            if (next.since !== null) setTime(now - next.since);
-            setCoach(null);
-          } else if (events.some((e) => e.type === "open" || e.type === "lost"))
-            setCoach(null);
+          const next = hearNext(coach, events, now, facing);
+          const over =
+            next === null ||
+            finished(next) ||
+            events.some((e) => e.type === "open" || e.type === "lost");
+          const cube = events.findLast((e) => e.type === "cube")?.cube;
+          const solved = cube ? isSolved(cube) : next && isSolved(cubeOf(next));
+          if (solved && coach.since !== null) setTime(now - coach.since);
+          if (over) setCoach(null);
           else setCoach(next);
         }}
       />
@@ -86,7 +98,7 @@ function Now() {
           </p>
         )}
         <p className="text-apagado">
-          Mezclalo, hacé la cruz y el F2L, y mostrámelo de nuevo.
+          Mezclalo, hacé la cruz y mostrámelo de nuevo.
         </p>
       </Big>
     );
@@ -95,7 +107,7 @@ function Now() {
 
 /** While they do the cross and the pairs; as soon as the top is seen, the cases it can be. */
 function Alone() {
-  const { options, facing, net } = useLive();
+  const { options, facing, net, phase } = useLive();
   const cases = options.flatMap((o) => {
     const c = topCoach(o, facing);
     const last = c?.steps.at(-1);
@@ -106,11 +118,21 @@ function Alone() {
   );
   if (!list.length || list.length > MOST)
     return (
-      <Big title={list.length ? "Ya veo la amarilla" : "Hacé la cruz y el F2L"}>
+      <Big
+        title={
+          list.length
+            ? "Ya veo la amarilla"
+            : phase === "f2l"
+              ? "Dale una vuelta"
+              : "Hacé la cruz"
+        }
+      >
         <p className="text-apagado">
           {list.length
             ? "Girá apenas el cubo para que vea la fila de arriba de los costados."
-            : "Cuando termines, mostrame el cubo con la amarilla arriba. Con eso te digo qué caso es."}
+            : phase === "f2l"
+              ? "La cruz ya está. Girá el cubo entero con la amarilla arriba, así veo los cuatro costados y te digo qué pareja sigue."
+              : "Cuando termines, girá el cubo entero con la amarilla arriba: veo los cuatro costados y te guío desde ahí."}
         </p>
       </Big>
     );
@@ -160,6 +182,14 @@ function Big({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The stickers of a pair in the cube unfolded, and the middles to find one's way. */
+const of = (pair: readonly [Letter, Letter], cube: Cube | null) => {
+  const mine = pairOf(pair);
+  const now = cube && upright(cube);
+  return (f: Letter, i: number) =>
+    i === 4 || (now !== null && mine.has(now[CELLS[f][i]!]!));
+};
+
 /** The case and its algorithm, filling up as it is done. */
 function Followed({
   coach,
@@ -175,25 +205,31 @@ function Followed({
     done: coach.done,
     onEvents,
   });
-  const { net } = useLive();
+  const { net, cube } = useLive();
   const { step: at, move } = place(coach);
-  const step = coach.steps.at(-1)!;
-  const before = coach.steps.length > 1 ? coach.steps[0]! : null;
+  const { pair } = coach;
+  const last = coach.steps.at(-1)!;
+  // Of a pair every step is shown on its own; of a case, the turn that puts it as drawn goes with it.
+  const step = pair ? (coach.steps[at] ?? last) : last;
+  const before = !pair && coach.steps.length > 1 ? coach.steps[0]! : null;
   const turning = before !== null && at === 0;
   const next = turning ? undefined : step.moves[move];
   const front = centerAt(coach.start, "F");
+  // Of a pair the drawing shows where its pieces are, whatever the case.
+  const drawn = step.case ?? (pair && f2lCases()[0]);
   return (
     <section
-      key={`${step.case?.id}${front}`}
+      key={`${pair?.join("") ?? step.case?.id}${front}`}
       className="rise flex min-h-0 flex-1 flex-col justify-between gap-6"
     >
       <div className="grid grid-cols-2 items-center gap-6">
-        {step.case && (
+        {drawn && (
           <figure className="flex flex-col items-center gap-3">
             <Diagram
-              c={step.case}
+              c={drawn}
               cube={step.start}
               arrows={false}
+              {...(pair && { pair })}
               className="w-full max-w-[min(100%,36dvh)]"
             />
             <figcaption
@@ -204,11 +240,15 @@ function Followed({
             </figcaption>
           </figure>
         )}
-        <Flat net={net} />
+        <Flat net={net} only={pair && of(pair, cube)} />
       </div>
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-3xl lg:text-4xl">
-          {step.case ? caseName(step.case) : step.title}
+          {pair
+            ? `Pareja ${pair.map((l) => COLOR_NAME[l]).join("-")}`
+            : step.case
+              ? caseName(step.case)
+              : step.title}
         </h1>
         <p aria-live="polite" className="min-h-14 text-lg text-apagado">
           {turning ? (
@@ -220,6 +260,9 @@ function Followed({
           ) : (
             next && (
               <>
+                {pair &&
+                  step.title.startsWith("Sacar") &&
+                  "Primero sacá la pieza. "}
                 <b className="font-mono text-texto">{next}</b>:{" "}
                 {explainMove(next)}
               </>

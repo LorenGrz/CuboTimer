@@ -8,10 +8,12 @@ import {
   isOriented,
   isSolved,
   run,
+  upright,
   type Cube,
   type Letter,
 } from "./cube";
 import {
+  nextPair,
   SLOTS,
   slotSolved,
   solveCfop,
@@ -34,6 +36,8 @@ export type Coach = {
   ends: readonly number[];
   /** Turns made in all, the ones taken back too. */
   turns: number;
+  /** The pair being done, by its colours. */
+  pair?: readonly [Letter, Letter];
   /** Times it went back. */
   mistakes: number;
 };
@@ -163,32 +167,67 @@ export function topCoach(cube: Cube, front?: Letter | null): Coach | null {
 const turns = ({ before }: TopCase) =>
   before.reduce((n, m) => n + (amount(m) === 2 ? 2 : 1), 0);
 
-/** Whether the algorithm was started: until then the case can still be turned to another side. */
+/**
+ * What comes next with that side in front: the pair to put in, or the case of the last layer. The pair is the one of
+ * `like` if it is still to be done. Null with no cross, or if there is nothing left.
+ */
+export function nextCoach(
+  cube: Cube,
+  front: Letter | null,
+  like?: Coach,
+): Coach | null {
+  if (hasF2L(cube)) return topCoach(cube, front);
+  const held =
+    [[], ["y"], ["y2"], ["y'"]]
+      .map((y) => run(cube, y))
+      .find((c) => centerAt(c, "F") === front) ?? cube;
+  const next = nextPair(held, like?.pair);
+  return next && { ...newCoach(held, next.steps), pair: next.colors };
+}
+
+/** Whether its algorithm was started: until then it can still be done from another side. */
 export const started = (c: Coach): boolean =>
-  c.done > c.plan.length - c.steps.at(-1)!.moves.length;
+  c.done > (c.pair ? 0 : c.plan.length - c.steps.at(-1)!.moves.length);
 
 /**
- * What the camera heard while the case of a last layer is done. The next case comes by itself when one ends.
- * `front` is the side the solver has in front now, if it is known.
+ * What the camera heard while a pair or the case of a last layer is done. The next one comes by itself when one
+ * ends. Null if there is nothing to tell of the cube that was read. `front` is the side the solver has in front now, if it is known.
  */
-export function hearTop(
+export function hearNext(
   c: Coach,
   events: readonly EyeEvent[],
   now: number,
   front: Letter | null = null,
-): Coach {
+): Coach | null {
   let next = c;
   for (const e of events) {
     if (e.type === "cube") {
-      const other = topCoach(e.cube, front ?? centerAt(c.start, "F"));
-      if (other) next = keep(next, other);
+      const to = spotOf(next, e.cube);
+      if (to !== null) next = advance(next, to, now);
+      else {
+        const side = front ?? centerAt(next.start, "F");
+        const other = nextCoach(e.cube, side, next);
+        if (!other) return null;
+        next = keep(next, other);
+      }
       continue;
     }
     next = hear(next, e, now);
   }
   if (!finished(next)) return next;
-  const after = topCoach(cubeOf(next), centerAt(c.start, "F"));
+  const after = nextCoach(cubeOf(next), centerAt(c.start, "F"));
   return after ? keep(next, after) : next;
+}
+
+/** After how many moves of the plan it is that cube, if it is of the plan. */
+function spotOf(c: Coach, cube: Cube): number | null {
+  const want = upright(cube).join();
+  let now = c.start;
+  for (let n = 0; ; n++) {
+    if (upright(now).join() === want) return n;
+    if (n === c.plan.length) return null;
+    now = run(now, [c.plan[n]!]);
+  }
 }
 
 const keep = (from: Coach, to: Coach): Coach => ({

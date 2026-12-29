@@ -14,11 +14,14 @@ const SPOT: Record<Letter, string> = {
 export function Flat({
   net,
   landing = null,
+  only,
   className = "",
 }: {
   net: Net;
   /** A side whose stickers are on their way: each is filled in as it lands. */
   landing?: Letter | null;
+  /** Leaves the rest in the shade. */
+  only?: ((side: Letter, cell: number) => boolean) | undefined;
   className?: string;
 }) {
   return (
@@ -38,11 +41,12 @@ export function Flat({
               key={i}
               data-cell={`${f}${i}`}
               style={{
+                opacity: only && !only(f, i) ? 0.22 : 1,
                 background: c ? COLOR[c] : "var(--veta)",
                 transitionDelay:
                   landing === f ? `${540 + i * 35}ms` : undefined,
               }}
-              className="rounded-[18%] transition-colors duration-300"
+              className="rounded-[18%] transition-[background-color,opacity] duration-300"
             />
           ))}
         </div>

@@ -12,7 +12,9 @@ import type { Point } from "../draw";
 import type { Frame } from "./color";
 import { Fitter, type Fit } from "./fit";
 import type { Outline } from "./outline";
+import { Loose } from "./loose";
 import { Plan } from "./plan";
+import { WholeReader } from "./whole";
 import { matrix, project, SEEN, type Pose, type View } from "./pose";
 import { AROUND, TopReader, type Belief } from "./top";
 
@@ -57,9 +59,10 @@ const OTHER = 4;
 const OTHER_DOING = 90;
 /** Pictures with the pairs done it takes to believe they are: doing them it may look so for a moment. */
 const STEADY = 8;
-/** How long the cube has to look mixed to forget what it was: with nothing to do, or half way in an algorithm. */
-const MIXED = 45;
-const MIXED_DOING = 1200;
+/** Pictures that look like no cube expected it takes to forget what it was, and many more in an algorithm. */
+const STRANGE = 60;
+/** A fit good enough to say that something is not there. */
+const SURE = 0.66;
 /** Pictures after which where the cube was says nothing. */
 const RECENT = 90;
 /** Pictures without the last layer after which what was read of it is old. */
@@ -73,6 +76,11 @@ const OLD = 240;
 export class Eye {
   private readonly fitter: Fitter;
   private readonly top = new TopReader();
+  private readonly round = new WholeReader();
+  /** Follows the cube while it is turned as the solver likes. */
+  private free: Loose | null = null;
+  /** Pictures that look like no cube expected, less the ones that do. */
+  private strange = 0;
   private pose: Pose | null = null;
   private plan: Plan | null = null;
   /** The cube with yellow up and blue in front, once known. */
@@ -81,7 +89,6 @@ export class Eye {
   whole = false;
   private frame = 0;
   private other = 0;
-  private mixed = 0;
   private stale = 0;
   /** How much more the pairs look done than not, lately. */
   private steady = 0;
@@ -121,6 +128,11 @@ export class Eye {
     return this.steady >= STEADY && this.stale < OLD ? this.believed : null;
   }
 
+  /** Whether the cross is seen to be done, before the cube is known. */
+  get crossed(): boolean {
+    return this.round.cross > 2;
+  }
+
   /** Knows the cube without reading it, and the moves expected. */
   begin(start: Cube, moves: readonly string[], id: number) {
     const now = this.now;
@@ -129,7 +141,7 @@ export class Eye {
     this.cube = upright(start);
     this.plan = new Plan(id, start, moves);
     this.other = 0;
-    this.mixed = 0;
+    this.strange = 0;
   }
 
   /** No more moves expected: just the cube where it is. */
@@ -148,9 +160,10 @@ export class Eye {
     this.cube = null;
     this.plan = null;
     this.top.forget();
+    this.round.forget();
     this.believed = null;
     this.other = 0;
-    this.mixed = 0;
+    this.strange = 0;
   }
 
   read(img: Frame): Seen {
@@ -231,9 +244,6 @@ export class Eye {
     return k > 0.6 && k < 1.6 && far < 3 * last.pose.size ? pose : null;
   }
 
-  /** For tuning only. */
-  debug = "";
-
   private look(img: Frame): Fit | null {
     this.fitter.load(img);
     let fit = this.pose && this.fitter.track(this.pose);
@@ -244,11 +254,85 @@ export class Eye {
     }
     const good = fit && fit.score > (this.pose ? STILL : HERE) ? fit : null;
     this.pose = good?.pose ?? null;
-    this.debug = fit ? `${fit.score.toFixed(2)} ${this.top.front(fit)}` : "";
     return good;
   }
 
   private think(fit: Fit, events: EyeEvent[]) {
+    const { plan } = this;
+    const centre = this.round.front(fit);
+    if (centre !== null && fit.score > SURE) this.round.add(fit, centre);
+    const doing =
+      plan !== null && plan.done > 0 && plan.done < plan.moves.length;
+    // Half way in an algorithm the centres may be anywhere.
+    if (!doing && centre !== null) this.face(fit, centre);
+    const now = this.now;
+    if (now && !pairs(plan?.all[0] ?? now)) this.pair(fit, events);
+    else this.lastLayer(fit, doing, events);
+    if (!this.now) this.meet(events);
+  }
+
+  /** A cube just seen all round, whatever state it is in. */
+  private meet(events: EyeEvent[]) {
+    if (this.frame % 5) return;
+    const { cube } = this.round;
+    if (!cube) return;
+    this.become(cube, true);
+    events.push({ type: "cube", cube });
+  }
+
+  /** It is this cube from now on. */
+  private become(cube: Cube, whole: boolean) {
+    this.cube = cube;
+    this.whole = whole;
+    this.plan = null;
+    this.other = 0;
+    this.strange = 0;
+    if (whole && pairs(cube)) this.top.know(cube);
+  }
+
+  /** Between the cross and the last layer: the pairs are put in as told or in any other way. */
+  private pair(fit: Fit, events: EyeEvent[]) {
+    const { plan } = this;
+    if (plan) {
+      const from = plan.done;
+      plan
+        .read(fit)
+        .forEach((move, k) =>
+          events.push({ type: "move", move, done: from + k + 1 }),
+        );
+      if (plan.done < from) events.push({ type: "back", done: plan.done });
+      if (events.length) {
+        this.stepped(events);
+        return;
+      }
+      if (plan.explains(fit, 1 / 16) !== null) {
+        this.strange = 0;
+        return;
+      }
+    }
+    const now = upright(this.now!);
+    if (this.free?.cube.join() !== now.join()) this.free = new Loose(now);
+    const free = this.free!;
+    const next = free.read(fit);
+    if (next) {
+      this.become(next, true);
+      events.push({ type: "cube", cube: next });
+      return;
+    }
+    if (free.doubt < STRANGE) return;
+    // Too much was turned out of sight: the cube as seen since, if it was seen all round.
+    const seen = this.round.cube;
+    if (seen) {
+      this.become(seen, true);
+      events.push({ type: "cube", cube: seen });
+    } else if (free.doubt > 3 * STRANGE) {
+      this.forget();
+      events.push({ type: "open" });
+    }
+  }
+
+  /** The last layer: its case is read, and then its algorithm followed. */
+  private lastLayer(fit: Fit, doing: boolean, events: EyeEvent[]) {
     const { plan } = this;
     const front = this.top.front(fit);
     // Half way in an algorithm a finger over what was turned can make it look like another last layer.
@@ -265,45 +349,60 @@ export class Eye {
       if (plan.done < from) events.push({ type: "back", done: plan.done });
       if (events.length) this.stepped(events);
     }
-    if (step !== null) this.other = 0;
+    if (step !== null) {
+      this.other = 0;
+      this.strange = 0;
+    }
     if (onWay) return;
-    if (front === "mixed") {
-      this.steady = Math.max(0, this.steady - 3);
+    // With nothing known, a sticker out of its place in the lower rows is enough to see that it is not there yet.
+    const early = !this.now && this.round.apart;
+    if (typeof front !== "number" || early || !this.top.add(fit, front)) {
       this.stale++;
-      const doing = plan && plan.done < plan.moves.length;
-      if (++this.mixed > (doing ? MIXED_DOING : MIXED)) {
+      if (early) {
         this.top.forget();
         this.believed = null;
-        this.mixed = 0;
-        this.facing = null;
-        if (this.cube) {
-          this.forget();
-          this.sides.clear();
-          events.push({ type: "lost" });
-        }
       }
-      return;
-    }
-    if (front === null) {
-      this.stale++;
-      return;
-    }
-    if (!this.top.add(fit, front)) {
-      this.steady = Math.max(0, this.steady - 3);
+      if (front !== null) this.steady = Math.max(0, this.steady - 3);
+      if (front === "mixed" || (step === null && fit.score > SURE))
+        this.odd(fit, doing, events);
       return;
     }
     this.steady = Math.min(2 * STEADY, this.steady + 1);
-    this.mixed = 0;
+    this.strange = Math.max(0, this.strange - 3);
     this.stale = 0;
+    if (doing) this.face(fit, front);
+    const belief = this.top.belief;
+    this.believed = belief;
+    this.check(belief, events);
+  }
+
+  /** Something that is neither the cube it was nor one on its way: after a while, it was mixed. */
+  private odd(fit: Fit, doing: boolean, events: EyeEvent[]) {
+    const now = this.now;
+    if (now) {
+      if (this.free?.cube.join() !== upright(now).join())
+        this.free = new Loose(upright(now));
+      if (this.free!.like(fit)) return;
+    }
+    const patience = doing ? 20 : this.plan?.moves.length ? 5 : 1;
+    if (++this.strange < patience * STRANGE) return;
+    this.strange = 0;
+    this.top.forget();
+    this.believed = null;
+    if (!now) return;
+    this.forget();
+    this.sides.clear();
+    events.push({ type: "lost" });
+  }
+
+  /** The side the solver has in front, once it lasts. */
+  private face(fit: Fit, front: number) {
     const facing = this.towards(fit, front);
     this.turned = facing === this.facing ? 0 : this.turned + 1;
     if (this.turned > (this.facing ? 8 : 1)) {
       this.facing = facing;
       this.turned = 0;
     }
-    const belief = this.top.belief;
-    this.believed = belief;
-    this.check(belief, events);
   }
 
   /** The moves went on: what was read of the top is of another cube. */
@@ -341,7 +440,7 @@ export class Eye {
     if (!belief.sure) {
       // Surely not that one any more, and which one it is takes another side.
       const turned = belief.yellow && now && !alike(upright(now), belief);
-      if (cube && (turned || this.other > 3 * OTHER)) {
+      if (cube && (turned ? this.other > 20 : this.other > 45)) {
         this.cube = null;
         this.plan = null;
         this.other = 0;

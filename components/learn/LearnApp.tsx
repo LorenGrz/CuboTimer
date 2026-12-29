@@ -109,7 +109,7 @@ export function LearnApp() {
           </div>
           <div
             key={tab}
-            className="rise flex min-h-0 min-w-0 flex-col gap-5 overflow-y-auto"
+            className="rise flex min-h-0 min-w-0 flex-col gap-5 overflow-x-hidden overflow-y-auto"
           >
             {tab === "aprender" && (
               <>
