@@ -1,629 +1,449 @@
 import {
-  at,
-  CENTER,
+  isOriented,
   LETTERS,
   letterAt,
-  NORMAL,
+  STICKERS,
   upright,
-  turn,
   type Cube,
   type Letter,
   type Vec,
 } from "../cube";
-import {
-  CELLS,
-  facesOf,
-  readAnyTurn,
-  VIEW,
-  type Faces,
-  type Problem,
-} from "../facelets";
-import { DEFAULT_REFS, usual2, type Frame, type Refs } from "./color";
-import { findSide, type Found } from "./find";
-import { fromLastLayer } from "../lastlayer";
-import { Follower, type FollowEvent } from "./follow";
-import { depthOf, outlineFrom, outlineOf, type Outline } from "./outline";
 import type { Point } from "../draw";
-import type { Corner } from "./pose";
-import { nameAll, nearest, Sides, Steady, type Side } from "./scan";
+import type { Frame } from "./color";
+import { Fitter, type Fit } from "./fit";
+import type { Outline } from "./outline";
+import { Plan } from "./plan";
+import { matrix, project, SEEN, type Pose, type View } from "./pose";
+import { AROUND, TopReader, type Belief } from "./top";
 
 export type EyeEvent =
-  | FollowEvent
-  /** It read the cube again, or for the first time: it is this one now. */
-  | { type: "cube"; cube: Cube; refs: Refs }
-  /** What is seen is another cube, and not enough of it to say which. */
+  /** A move of the plan was made. */
+  | { type: "move"; move: string; done: number }
+  /** The plan goes on from an earlier place. */
+  | { type: "back"; done: number }
+  /** It read the cube: it is this one now. */
+  | { type: "cube"; cube: Cube }
+  /** The plan is done and what came out of it is not known until it is seen. */
+  | { type: "open" }
+  /** The cube was mixed. */
   | { type: "lost" };
 
-/** A side just read, for the drawing: its name, its nine colours as seen and where they were. */
-export type Fresh = { side: Letter; colors: Letter[]; found: Found };
+/** A side seen whole for the first time: its name, its colours and where each sticker was in the picture. */
+export type Fresh = {
+  side: Letter;
+  colors: Letter[];
+  at: Point[];
+  /** Of a sticker, in pixels, and how it leans in the picture, in radians. */
+  size: number;
+  angle: number;
+};
 
 export type Seen = {
-  /** The side in view, if there is one. */
-  found: Found | null;
   /** The cube in the picture; null if it is not there. */
   outline: Outline | null;
   events: EyeEvent[];
-  /** A side read for the first time. */
   fresh: Fresh | null;
 };
 
-/** What is known of the cube, to draw it unfolded. */
-export type Known = {
-  faces: Record<Letter, readonly (Letter | null)[]>;
-  /** Sides to be shown: not read yet, or that may have changed unseen. */
-  missing: Letter[];
-  problem: Problem | null;
-  /** False until the whole cube was read once. */
-  whole: boolean;
-};
-
-type Proof = { letters: Letter[]; side: Side; frame: number };
-/** A side seen lately: its stickers, and whether its two lower rows are done. */
-export type Lately = { side: Letter; letters: Letter[]; pairs: boolean };
-/** Frames a side counts together with others: the time to show three of them. */
-const FRESH = 400;
-
-const TURNS = ["U", "D", "R", "L", "F", "B"].flatMap((f) =>
-  ["", "'", "2"].map((s) => f + s),
-);
-const OPPOSITE: Record<string, string> = {
-  U: "D",
-  D: "U",
-  R: "L",
-  L: "R",
-  F: "B",
-  B: "F",
-};
-/** The four ways to hold a side, as the order of its cells. */
-const WAYS: number[][] = [[0, 1, 2, 3, 4, 5, 6, 7, 8]];
-for (let k = 0; k < 3; k++)
-  WAYS.push([6, 3, 0, 7, 4, 1, 8, 5, 2].map((i) => WAYS.at(-1)![i]!));
-
-/** The way of holding a side seen that looks most like the one of a cube, and how many stickers differ. */
-function compare(
-  cube: Cube,
-  letter: Letter,
-  seen: readonly Letter[],
-): { off: number; way: number[] } {
-  const spot = LETTERS.find((f) => letterAt(cube, CENTER[f]) === letter)!;
-  const cells = CELLS[spot];
-  let best = { off: 10, way: WAYS[0]! };
-  for (const way of WAYS) {
-    let off = 0;
-    for (let i = 0; i < 9 && off < best.off; i++)
-      if (letterAt(cube, cells[i]!) !== seen[way[i]!]) off++;
-    if (off < best.off) best = { off, way };
-  }
-  return best;
-}
+/** A fit this good is drawn and believed; to go on with one already there a little less is enough. */
+const HERE = 0.62;
+const STILL = 0.54;
+/** Frames between two searches all over the picture: while it has nothing, and to check what it has. */
+const SEARCH = 3;
+const CHECK = 12;
+/** Pictures in a row that have to say something else before what was known is dropped. */
+const OTHER = 4;
+/** The same half way in an algorithm, or if it goes back to an earlier phase: fingers hide a lot by then. */
+const OTHER_DOING = 90;
+/** Pictures with the pairs done it takes to believe they are: doing them it may look so for a moment. */
+const STEADY = 8;
+/** How long the cube has to look mixed to forget what it was: with nothing to do, or half way in an algorithm. */
+const MIXED = 45;
+const MIXED_DOING = 1200;
+/** Pictures after which where the cube was says nothing. */
+const RECENT = 90;
+/** Pictures without the last layer after which what was read of it is old. */
+const OLD = 240;
 
 /**
- * Nine stickers that are not a side but look like one: a row or two of a side and the rest of the next, when an
- * edge of the cube points at the camera. For each way to hold the cube, the positions they have.
- */
-const FOLDS: readonly (readonly number[])[] = LETTERS.flatMap((f) => {
-  const n = NORMAL[f];
-  const { right, up } = VIEW[f];
-  const flip = (v: Vec) => v.map((x) => -x) as unknown as Vec;
-  const face = (v: Vec) =>
-    LETTERS.find((l) => NORMAL[l].every((x, i) => x === v[i]))!;
-  return (
-    [
-      [right, up],
-      [up, flip(right)],
-      [flip(right), flip(up)],
-      [flip(up), right],
-    ] as const
-  ).flatMap(([r, u]) => {
-    const spot = (of: Vec, ...parts: (readonly [number, Vec])[]) =>
-      at(
-        [0, 1, 2].map(
-          (i) => of[i]! + parts.reduce((s, [k, v]) => s + k * v[i]!, 0) || 0,
-        ) as unknown as Vec,
-        face(of),
-      );
-    // Six rows from the far edge of the side above to the near one of this.
-    const rows = [
-      ...[-1, 0, 1].map((d) => [-1, 0, 1].map((c) => spot(u, [c, r], [d, n]))),
-      ...[1, 0, -1].map((h) => [-1, 0, 1].map((c) => spot(n, [c, r], [h, u]))),
-    ];
-    return [rows.slice(1, 4).flat(), rows.slice(2, 5).flat()];
-  });
-});
-
-/** Whether a reading is only two sides of this same cube seen as one. */
-const folded = (cube: Cube, seen: readonly Letter[]): boolean =>
-  FOLDS.some((cells) => {
-    let off = 0;
-    for (let i = 0; i < 9 && off <= SLIP; i++)
-      if (letterAt(cube, cells[i]!) !== seen[i]) off++;
-    return off <= SLIP;
-  });
-
-type Hit = { cube: Cube; path: string[] };
-
-/** The cubes the fewest turns away that show every side seen; more than one if they cannot be told apart. */
-function reach(
-  from: Cube,
-  seen: readonly (readonly [Letter, readonly Letter[]])[],
-  most: number,
-  slip = SLIP,
-): Hit[] {
-  for (let depth = 0; depth <= most; depth++) {
-    let least = Infinity;
-    let hits: Hit[] = [];
-    const walk = (cube: Cube, path: string[]) => {
-      if (path.length < depth) {
-        const [a, b] = [path.at(-1)?.[0], path.at(-2)?.[0]];
-        for (const m of TURNS) {
-          // Never the same side twice, and opposite sides in one order only.
-          if (
-            m[0] === a ||
-            (OPPOSITE[m[0]!] === a && (m[0]! < a! || m[0] === b))
-          )
-            continue;
-          walk(turn(cube, m), [...path, m]);
-        }
-        return;
-      }
-      let off = 0;
-      for (const [l, letters] of seen) {
-        const d = compare(cube, l, letters).off;
-        if (d > slip) return;
-        off += d;
-      }
-      if (off > least) return;
-      if (off < least) hits = [];
-      least = off;
-      hits.push({ cube, path });
-    };
-    walk(from, []);
-    if (hits.length)
-      return [...new Map(hits.map((h) => [h.cube.join(), h])).values()];
-  }
-  return [];
-}
-
-const middleOf = ({ cells, right, down }: Found) => ({
-  ...cells[4]!.at,
-  size: (Math.hypot(right.x, right.y) + Math.hypot(down.x, down.y)) / 2,
-});
-
-/** Frames a white side may come after the cube was last seen for sure. */
-const RECENT = 15;
-
-/** Nine squares of the colours of a cube, not a window, tiles or a shirt. */
-export function plausible(
-  found: Found | null,
-  /** Where the cube was a moment ago. */
-  before: Found | null,
-): Found | null {
-  if (!found) return null;
-  const far = found.cells.filter(
-    ({ color }) => Math.min(...LETTERS.map((l) => usual2(color, l))) > 45 ** 2,
-  ).length;
-  if (far > 2) return null;
-  if (found.vivid > 2 || found.gaps) return found;
-  // Nearly all white. A finished white side looks just like that, and so does a shirt: it is the cube only
-  // if the cube was there, as big, and just turned.
-  if (!before) return null;
-  const size = (f: Found) => Math.hypot(f.right.x, f.right.y);
-  const [a, b] = [found.cells[4]!.at, before.cells[4]!.at];
-  const k = size(found) / size(before);
-  return k > 0.75 &&
-    k < 1.33 &&
-    Math.hypot(a.x - b.x, a.y - b.y) < 2 * size(before)
-    ? found
-    : null;
-}
-
-/** Whether the two lower rows of a side, held some way, are of its own colour. */
-const twoRows = (letters: readonly Letter[], side: Letter): boolean =>
-  WAYS.some((way) => way.slice(3).every((i) => letters[i] === side));
-
-/** Stickers that may differ in a side that is right: a finger, a glare. */
-const SLIP = 1;
-
-/**
- * Watches the cube all the time. First it reads its sides as they come by; from then on it follows every
- * turn, and each side that comes into view is checked against the cube it believes in. When one does not
- * fit, turns were made unseen: it looks for the few turns that explain what is seen, and if there are
- * none it reads the sides again as they are shown, without stopping or asking to start over.
+ * Watches the cube all the time. A cube is fitted to every picture whichever its colours are; if the cross and the
+ * pairs are done what is in view of the top layer says which case it is, and while an algorithm is being done the
+ * picture says how far it goes.
  */
 export class Eye {
-  follower: Follower | null = null;
-  refs: Refs = DEFAULT_REFS;
-  private sides = new Sides();
-  private steady = new Steady();
-  /** The sides seen while the cube is not known, newest last. */
-  private recent = new Map<Letter, Proof>();
-  /** What was seen since the cube was last sure, newest last. */
-  private proof = new Map<Letter, Proof>();
-  /** The last sure cube. */
-  private base: Cube | null = null;
-  private doubt = false;
-  /** The cube was changed for one not yet confirmed. */
-  private guessed = false;
-  private problem: Problem | null = null;
-  private last: Found | null = null;
-  /** The last side with colours, and when. */
-  private sureOf: Found | null = null;
-  private sureAt = 0;
-  private depth: Point | null = null;
-  /** Frames since the cube was last seen. */
-  private gone = 0;
-  private shape: Outline | null = null;
-  /** Sides already shown as read. */
-  private shown = new Set<string>();
+  private readonly fitter: Fitter;
+  private readonly top = new TopReader();
+  private pose: Pose | null = null;
+  private plan: Plan | null = null;
+  /** The cube with yellow up and blue in front, once known. */
+  private cube: Cube | null = null;
+  /** Whether every sticker of it is known, not only its case. */
+  whole = false;
   private frame = 0;
-  private calm = 0;
+  private other = 0;
+  private mixed = 0;
+  private stale = 0;
+  /** How much more the pairs look done than not, lately. */
+  private steady = 0;
+  private gone = 0;
+  /** Where the cube was last seen, and when. */
+  private last: { pose: Pose; frame: number } | null = null;
+  /** Pictures in a row with another side in front. */
+  private turned = 0;
+  private drawn: { pose: Pose; side: number } | null = null;
+  private believed: Belief | null = null;
+  /** The sides seen whole, each as it was last. */
+  readonly sides = new Map<Letter, Letter[]>();
+  private taking = { key: "", times: 0 };
+  /** The side of the cube the solver has in front, if it can be told. */
+  facing: Letter | null = null;
 
   constructor(
-    private readonly corner: Corner,
-    private readonly width: number,
-    private readonly height: number,
-    /** Only the cubes of the plan count (an exercise), or any cube does (a solve). */
-    public strict = false,
-  ) {}
+    private readonly view: View,
+    width: number,
+    height: number,
+  ) {
+    this.fitter = new Fitter(width, height);
+  }
 
-  /** How sure it is of the side in view, 0 to 1. */
-  get progress(): number {
-    return this.follower ? this.steady.progress(3) : this.sides.progress;
+  /** The cube now, held as the solver does if there are moves to follow. */
+  get now(): Cube | null {
+    return this.plan ? this.plan.now : this.cube;
+  }
+  get id(): number | null {
+    return this.plan?.id ?? null;
+  }
+  get done(): number {
+    return this.plan?.done ?? 0;
+  }
+  /** What the last layer may be, while it is not sure. */
+  get belief(): Belief | null {
+    return this.steady >= STEADY && this.stale < OLD ? this.believed : null;
   }
 
   /** Knows the cube without reading it, and the moves expected. */
-  begin(start: Cube, plan: readonly string[], id: number, refs?: Refs) {
-    if (refs) this.refs = refs;
-    if (this.follower) {
-      const same = this.follower.now.every((s, i) => s === upright(start)[i]);
-      this.follower.setPlan(start, plan, id);
-      if (!same) this.settle();
-      else if (!this.doubt) this.base = this.follower.now;
-    } else {
-      this.follower = new Follower(
-        start,
-        plan,
-        this.corner,
-        this.width,
-        this.height,
-        this.refs,
-      );
-      this.follower.id = id;
-      this.settle();
-    }
+  begin(start: Cube, moves: readonly string[], id: number) {
+    const now = this.now;
+    const same = now && upright(now).join() === upright(start).join();
+    if (!same) this.whole = true;
+    this.cube = upright(start);
+    this.plan = new Plan(id, start, moves);
+    this.other = 0;
+    this.mixed = 0;
+  }
+
+  /** No more moves expected: just the cube where it is. */
+  loose() {
+    if (this.plan) this.cube = upright(this.plan.now);
+    this.plan = null;
   }
 
   /** Someone says by hand how much of the plan is done. */
   jump(done: number) {
-    this.follower?.jump(done);
-    this.settle();
+    this.plan?.jump(done);
   }
 
   forget() {
-    this.follower = null;
-    this.sides = new Sides();
-    this.recent.clear();
-    this.shown.clear();
-    this.settle();
-  }
-
-  private settle() {
-    this.base = this.follower?.now ?? null;
-    this.proof.clear();
-    this.doubt = false;
-    this.guessed = false;
-    this.problem = null;
-  }
-
-  get known(): Known {
-    const now = this.follower?.now;
-    if (!now) {
-      const { faces } = this.sides.read();
-      const empty = Object.fromEntries(
-        LETTERS.map((f) => [
-          f,
-          Array.from({ length: 9 }, (_, i) => (i === 4 ? f : null)),
-        ]),
-      ) as unknown as Known["faces"];
-      return {
-        faces: { ...empty, ...faces },
-        missing: LETTERS.filter((l) => !faces[l]),
-        problem: this.problem,
-        whole: false,
-      };
-    }
-    return { faces: facesOf(now), missing: [], problem: null, whole: true };
+    this.steady = 0;
+    this.cube = null;
+    this.plan = null;
+    this.top.forget();
+    this.believed = null;
+    this.other = 0;
+    this.mixed = 0;
   }
 
   read(img: Frame): Seen {
     this.frame++;
-    const out: Seen = { found: null, outline: null, events: [], fresh: null };
-    const f = this.follower;
-    if (f) this.track(f, img, out);
-    else this.first(img, out);
-    // A blur of a few frames does not take the outline away.
-    if (out.outline) {
-      this.shape = out.outline;
-      this.gone = 0;
-    } else if (++this.gone > 3) {
-      this.shape = null;
-      this.depth = null;
-    }
-    out.outline = this.shape;
-    return out;
-  }
-
-  /** Looks for a side, starting from where it was; every so often all over the picture. */
-  private look(img: Frame, out: Seen): Found | null {
-    const before = this.last;
-    if (this.frame - this.sureAt > RECENT) this.sureOf = null;
-    const found = plausible(
-      findSide(img, this.frame % 4 ? this.last : null),
-      this.sureOf,
-    );
-    this.last = found;
-    if (found && found.vivid > 2) {
-      this.sureOf = found;
-      this.sureAt = this.frame;
-    }
-    out.found = found;
-    if (found) this.depth = depthOf(found, img, this.depth);
-    // Only a side seen whole and still there in the next frame: better nothing than a cube where there is none.
-    const again =
-      found &&
-      before &&
-      Math.hypot(
-        found.cells[4]!.at.x - before.cells[4]!.at.x,
-        found.cells[4]!.at.y - before.cells[4]!.at.y,
-      ) < Math.hypot(found.right.x, found.right.y);
-    if (found && again && found.seen > 7 && !out.outline)
-      out.outline = {
-        ...outlineFrom(found),
-        ...this.held(found, this.depth!),
-      };
-    return found;
-  }
-
-  /** How the cube is held, from one side: which it is and which way up says where the others are. */
-  private held(found: Found, w: Point): Pick<Outline, "axes" | "towards"> {
-    const now = this.follower?.now;
-    if (!now) return {};
-    const letters = found.cells.map((c) => nearest(c.color, this.refs));
-    const { off, way } = compare(now, letters[4]!, letters);
-    if (off > SLIP) return {};
-    const side = LETTERS.find((f) => letterAt(now, CENTER[f]) === letters[4])!;
-    const cell = (i: number) => found.cells[way[i]!]!.at;
-    const from = cell(4);
-    const parts: [Vec, Point][] = [
-      [VIEW[side].right, { x: cell(5).x - from.x, y: cell(5).y - from.y }],
-      [VIEW[side].up, { x: cell(1).x - from.x, y: cell(1).y - from.y }],
-      [NORMAL[side], { x: -w.x, y: -w.y }],
-    ];
-    // Each axis of the cube is one of those three, or the opposite.
-    const axis = (k: 0 | 1 | 2): Point => {
-      const [v, p] = parts.find(([v]) => v[k] !== 0)!;
-      return { x: p.x * v[k], y: p.y * v[k] };
-    };
+    const events: EyeEvent[] = [];
+    const fit = this.look(img);
+    if (fit) this.think(fit, events);
+    else this.stale++;
+    // The white side alone is drawn too, though it says nothing.
+    const pose = fit?.pose ?? (this.frame % 2 ? this.white() : null);
+    if (pose) this.last = { pose, frame: this.frame };
     return {
-      axes: {
-        o: { x: from.x + 1.5 * w.x, y: from.y + 1.5 * w.y },
-        x: axis(0),
-        y: axis(1),
-        z: axis(2),
-      },
-      towards: NORMAL[side],
+      outline: this.draw(pose),
+      events,
+      fresh: fit && this.take(fit),
     };
   }
 
-  private track(f: Follower, img: Frame, out: Seen) {
-    // A side first: it says where to look for the whole. Once the whole is held there is little to check.
-    const was = f.tracker.locked;
-    const found = was && this.frame % 4 ? null : this.look(img, out);
-    const { reading, events } = f.read(
-      img,
-      // Looking for it takes long: every other frame, or now and then all over if no side is seen.
-      found && this.frame % 2
-        ? middleOf(found)
-        : this.frame % 6
-          ? null
-          : undefined,
-    );
-    out.events.push(...events);
-    const { locked, pose, corner } = f.tracker;
-    const sure = locked && reading.quality > 0.8;
-    if (locked && reading.quality > 0.72)
-      out.outline = outlineOf(f.now, pose, corner);
-    if (events.length) {
-      this.calm = 0;
-      this.settle();
-    }
-    this.refs = f.tracker.table.refs;
-    // Three sides that fit for a while are proof enough.
-    if (sure && ++this.calm > 6) this.settle();
-    if (!sure) this.calm = 0;
-    if (was && this.frame % 4) return;
-    const side = this.steady.push(found);
-    if (
-      !found ||
-      !side ||
-      this.steady.count < (sure ? 2 : found.vivid > 2 ? 3 : 10)
-    )
-      return;
-    this.check(out, {
-      letters: side.map((l) => nearest(l, this.refs)),
-      side,
-      frame: this.frame,
-    });
-  }
-
-  /** The first reading: six sides, in any order. */
-  private first(img: Frame, out: Seen) {
-    const found = this.look(img, out);
-    const fresh = this.sides.push(found);
-    if (fresh === null || !found) return;
-    if (this.fromTop(out, found)) return;
-    const { list } = this.sides;
-    const { place, faces } = this.sides.read();
-    // The one in view is the last of the list.
-    const side = place.at(-1)!;
-    if (fresh && !this.shown.has(side))
-      out.fresh = { side, colors: faces[side]!, found };
-    this.shown = new Set(place);
-    // The averages move a little with each frame: they are looked at again now and then.
-    if (list.length < 6 || (!fresh && ++this.calm % 15)) return;
-    // Each sticker by itself first; all of them together if that does not add up.
-    const all = nameAll(list);
-    let read = readAnyTurn(faces as Faces);
-    if (!read.cube) read = readAnyTurn(all.faces as Faces);
-    this.problem = read.problem;
-    if (read.cube) this.adopt(out, read.cube, all.refs);
-    else this.sides.drop();
-  }
-
-  /** With the cross and the pairs done, the yellow side and two more say it all: no need to see the six. */
-  private fromTop(out: Seen, found: Found): boolean {
-    const side = found.cells.map((c) => c.color);
-    const letters = side.map((l) => nearest(l));
-    this.recent.delete(letters[4]!);
-    this.recent.set(letters[4]!, { letters, side, frame: this.frame });
-    const cube = this.topOf(this.recent);
-    if (!cube) return false;
-    this.adopt(
-      out,
-      cube,
-      nameAll([...this.recent.values()].map((p) => p.side)).refs,
-    );
-    this.settle();
-    return true;
-  }
-
-  private topOf(seen: ReadonlyMap<Letter, Proof>): Cube | null {
-    return fromLastLayer(
-      new Map(
-        [...seen]
-          .filter(([, p]) => this.frame - p.frame < FRESH)
-          .map(([l, p]) => [l, p.letters]),
+  /** Notes down the side in front if it is seen whole; the first time it is news. */
+  private take(fit: Fit): Fresh | null {
+    const m = matrix(fit.pose);
+    const side = m[8] > m[6] && m[8] > m[7] ? 2 : m[7] > m[6] ? 1 : 0;
+    if (m[6 + side]! < 0.6) return null;
+    // Rows from the top of the picture and each from the left.
+    const places = [1, 0, -1].flatMap((row) =>
+      [-1, 0, 1].map((col): Vec =>
+        side === 2
+          ? [col, row, 1]
+          : side === 1
+            ? [col, 1, -row]
+            : [1, row, -col],
       ),
     );
-  }
-
-  /** The sides seen lately while the cube is not known, and whether each has its pairs done. */
-  get lately(): Lately[] {
-    return [...this.recent]
-      .filter(([, p]) => this.frame - p.frame < FRESH)
-      .map(([side, { letters }]) => ({
-        side,
-        letters,
-        pairs: side === "U" || side === "D" || twoRows(letters, side),
-      }));
-  }
-
-  private adopt(out: Seen, cube: Cube, refs = this.refs) {
-    this.refs = refs;
-    const id = this.follower?.id ?? 0;
-    if (this.follower) {
-      this.follower.setPlan(cube, [], id);
-      this.follower.tracker.table.learn(refs);
-    } else this.begin(cube, [], id);
-    out.events.push({ type: "cube", cube, refs });
-  }
-
-  /** A single turn that is not in the plan, seen in one side. */
-  private accept(out: Seen, move: string) {
-    const f = this.follower!;
-    f.miss(move);
-    out.events.push({ type: "wrong", move: f.called(move) });
-    this.settle();
-  }
-
-  /** A side in view against the cube it should be. */
-  private check(out: Seen, proof: Proof) {
-    const f = this.follower!;
-    const { letters } = proof;
-    const centre = letters[4]!;
-    const { off } = compare(f.now, centre, letters);
-    const before = this.proof.get(centre);
-    // Read again every frame it is in view; only what changes matters.
-    if (before && letters.every((l, i) => l === before.letters[i])) {
-      before.frame = this.frame;
-      if (this.steady.count !== 20) return;
+    const colors: Letter[] = [];
+    for (const p of places) {
+      const s = SEEN.findIndex((i) => {
+        const { p: q, n } = STICKERS[i]!;
+        const axis = side === 0 ? 0 : side === 1 ? 1 : 2;
+        return n[axis] === 1 && q.every((v, k) => v === p[k]);
+      });
+      const odds = fit.odds.subarray(s * 6, s * 6 + 6);
+      const most = Math.max(...odds);
+      if (most < 0.55) return null;
+      colors.push(LETTERS[odds.indexOf(most)]!);
     }
-    if (off <= SLIP && !this.doubt) {
-      // One sticker off is a finger, or a turn that happens to change little: it is one if it lasts and fits.
-      if (off && this.steady.count > 7) {
-        const [hit, more] = reach(f.now, [[centre, letters]], 1, 0);
-        if (hit && !more) this.accept(out, hit.path[0]!);
+    const name = colors[4]!;
+    const key = name + colors.join("");
+    this.taking = {
+      key,
+      times: key === this.taking.key ? this.taking.times + 1 : 1,
+    };
+    if (this.taking.times !== 5) return null;
+    const known = this.sides.has(name);
+    this.sides.set(name, colors);
+    if (known) return null;
+    const at = places.map((p) => {
+      const q = p.map((v, k) => (k === side ? 1.5 : v)) as unknown as Vec;
+      return project(fit.pose, m, ...q);
+    });
+    const [a, b] = [at[3]!, at[5]!];
+    return {
+      side: name,
+      colors,
+      at,
+      size: Math.hypot(b.x - a.x, b.y - a.y) / 2,
+      angle: Math.atan2(b.y - a.y, b.x - a.x),
+    };
+  }
+
+  /** The white side, if the cube was just there: a shirt or a window with letters may have such a pattern too. */
+  private white(): Pose | null {
+    const { last } = this;
+    if (!last || this.frame - last.frame > RECENT) return null;
+    const pose = this.fitter.white();
+    if (!pose) return null;
+    const k = pose.size / last.pose.size;
+    const far = Math.hypot(pose.x - last.pose.x, pose.y - last.pose.y);
+    return k > 0.6 && k < 1.6 && far < 3 * last.pose.size ? pose : null;
+  }
+
+  /** For tuning only. */
+  debug = "";
+
+  private look(img: Frame): Fit | null {
+    this.fitter.load(img);
+    let fit = this.pose && this.fitter.track(this.pose);
+    if (this.frame % (fit && fit.score > HERE ? CHECK : SEARCH) === 0) {
+      const anew = this.fitter.search();
+      // What it has stays unless the other is clearly better.
+      if (anew && anew.score > (fit ? fit.score + 0.02 : 0)) fit = anew;
+    }
+    const good = fit && fit.score > (this.pose ? STILL : HERE) ? fit : null;
+    this.pose = good?.pose ?? null;
+    this.debug = fit ? `${fit.score.toFixed(2)} ${this.top.front(fit)}` : "";
+    return good;
+  }
+
+  private think(fit: Fit, events: EyeEvent[]) {
+    const { plan } = this;
+    const front = this.top.front(fit);
+    // Half way in an algorithm a finger over what was turned can make it look like another last layer.
+    const step = plan?.explains(fit) ?? null;
+    const onWay = step !== null && step > plan!.done;
+    if (plan) {
+      const from = plan.done;
+      plan
+        // With the pairs in their place it can only be one of the few cubes of the list that have them.
+        .read(fit, typeof front === "number" && !onWay ? pairs : undefined)
+        .forEach((move, k) =>
+          events.push({ type: "move", move, done: from + k + 1 }),
+        );
+      if (plan.done < from) events.push({ type: "back", done: plan.done });
+      if (events.length) this.stepped(events);
+    }
+    if (step !== null) this.other = 0;
+    if (onWay) return;
+    if (front === "mixed") {
+      this.steady = Math.max(0, this.steady - 3);
+      this.stale++;
+      const doing = plan && plan.done < plan.moves.length;
+      if (++this.mixed > (doing ? MIXED_DOING : MIXED)) {
+        this.top.forget();
+        this.believed = null;
+        this.mixed = 0;
+        this.facing = null;
+        if (this.cube) {
+          this.forget();
+          this.sides.clear();
+          events.push({ type: "lost" });
+        }
       }
       return;
     }
-    if (
-      off > SLIP &&
-      (folded(f.now, letters) || this.steady.count < 6 || this.steady.anew < 2)
-    )
+    if (front === null) {
+      this.stale++;
       return;
-    this.proof.delete(centre);
-    this.proof.set(centre, proof);
-    if (off <= SLIP) {
-      // It fits after all. Once enough sides do, there is nothing left to doubt.
-      const fits = [...this.proof].every(
-        ([l, p]) => compare(f.now, l, p.letters).off <= SLIP,
+    }
+    if (!this.top.add(fit, front)) {
+      this.steady = Math.max(0, this.steady - 3);
+      return;
+    }
+    this.steady = Math.min(2 * STEADY, this.steady + 1);
+    this.mixed = 0;
+    this.stale = 0;
+    const facing = this.towards(fit, front);
+    this.turned = facing === this.facing ? 0 : this.turned + 1;
+    if (this.turned > (this.facing ? 8 : 1)) {
+      this.facing = facing;
+      this.turned = 0;
+    }
+    const belief = this.top.belief;
+    this.believed = belief;
+    this.check(belief, events);
+  }
+
+  /** The moves went on: what was read of the top is of another cube. */
+  private stepped(events: EyeEvent[]) {
+    const plan = this.plan!;
+    this.cube = upright(plan.now);
+    if (this.whole && pairs(this.cube)) this.top.know(this.cube);
+    else this.top.forget();
+    this.believed = null;
+    this.other = 0;
+    if (plan.moves.length && plan.done === plan.moves.length && !this.whole) {
+      this.forget();
+      events.push({ type: "open" });
+    }
+  }
+
+  /** What was read of the last layer against the cube it should be. */
+  private check(belief: Belief | null, events: EyeEvent[]) {
+    const { plan, cube } = this;
+    if (!belief || (!cube && this.steady < STEADY)) return;
+    if (cube && this.top.fits(upright(plan?.now ?? cube))) {
+      this.other = 0;
+      // The same case, and now the rest of it is known too.
+      if (belief.whole && belief.sure && !this.whole) {
+        this.whole = true;
+        if (!plan) this.cube = belief.cube;
+      }
+      return;
+    }
+    const now = plan?.now ?? cube;
+    // The yellows do not come undone by themselves: that takes longer to believe.
+    const undone = now && isOriented(upright(now)) && !isOriented(belief.cube);
+    const doing = plan && plan.done > 0 && plan.done < plan.moves.length;
+    if (cube && ++this.other < (undone || doing ? OTHER_DOING : OTHER)) return;
+    if (!belief.sure) {
+      // Surely not that one any more, and which one it is takes another side.
+      const turned = belief.yellow && now && !alike(upright(now), belief);
+      if (cube && (turned || this.other > 3 * OTHER)) {
+        this.cube = null;
+        this.plan = null;
+        this.other = 0;
+        events.push({ type: "open" });
+      }
+      return;
+    }
+    if (plan) {
+      // Another place of the same list: it was done out of sight, or started over.
+      const spots = plan.all.flatMap((c, n) =>
+        alike(upright(c), belief) ? [n] : [],
       );
-      if (fits && (!this.guessed || this.proof.size > 2)) this.settle();
-      return;
+      const to = spots.find((n) => n > plan.done) ?? spots[0];
+      if (to !== undefined) {
+        const from = plan.done;
+        plan.jump(to);
+        for (let k = from; k < to; k++)
+          events.push({ type: "move", move: plan.moves[k]!, done: k + 1 });
+        if (to < from) events.push({ type: "back", done: to });
+        this.stepped(events);
+        return;
+      }
     }
-    this.doubt = true;
+    this.other = 0;
+    this.cube = belief.cube;
+    this.whole = belief.whole;
+    this.plan = null;
+    events.push({ type: "cube", cube: belief.cube });
+  }
 
-    const all = [...this.proof].map(([l, p]) => [l, p.letters] as const);
-    // Further on in the plan? Fast hands do a few turns between two looks. One side says so if all of it fits and
-    // it is near; to go further it takes two, since a side of one colour fits many cubes.
-    const fits = (c: Cube, slip: number) =>
-      all.every(([l, seen]) => compare(c, l, seen).off <= slip);
-    const ahead =
-      all.length > 1
-        ? f.find((c) => fits(c, SLIP))
-        : f.find((c) => fits(c, 0), 6);
-    if (ahead !== null) {
-      for (let k = f.done; k < ahead; k++)
-        out.events.push({ type: "move", move: f.plan[k]!, done: k + 1 });
-      f.jump(ahead);
-      this.settle();
-      return;
-    }
+  /** The side the solver has in front: the one the camera sees, or the one behind it if the camera is across. */
+  private towards({ pose }: Fit, front: number): Letter {
+    const near = Math.sin(pose.yaw) > Math.cos(pose.yaw) ? front + 1 : front;
+    return AROUND[(near + (this.view === "facing" ? 2 : 0)) % 4]!;
+  }
 
-    // One side alone can tell a turn, if all of it fits; for more it takes two.
-    const near =
-      all.length > 1
-        ? reach(this.base ?? f.now, all, 2)
-        : reach(this.base ?? f.now, all, 1, 0);
-    const hit = near.length === 1 ? near[0] : undefined;
-    if (hit?.path.length === 1 && this.base === f.now) {
-      this.accept(out, hit.path[0]!);
-      return;
-    }
-    if (hit && !this.strict) {
-      // Good enough to go on with, and still to be confirmed by the other sides.
-      this.adopt(out, hit.cube);
-      this.guessed = true;
-      for (const [l, p] of this.proof)
-        if (compare(hit.cube, l, p.letters).off > SLIP) this.proof.delete(l);
-      if (this.proof.size > 2) this.settle();
-      return;
-    }
-    // The pairs done out of sight, or a case after another.
-    const top = this.topOf(this.proof);
-    if (top) {
-      this.adopt(out, top);
-      this.settle();
-      return;
-    }
-    // Two sides that nothing explains, or one looked at for long: it is another cube by now.
-    const against = [...this.proof].filter(
-      ([l, p]) => compare(f.now, l, p.letters).off > 2,
-    );
-    if (against.length < 2 && (off < 3 || this.steady.count < 20)) return;
-    const seen = new Map(against);
-    this.forget();
-    this.recent = seen;
-    out.events.push({ type: "lost" });
+  /** The side that faces the camera most. */
+  private draw(seen: Pose | null): Outline | null {
+    if (seen) {
+      const m = matrix(seen);
+      const near = [m[6], m[7], m[8]];
+      const best = near.indexOf(Math.max(...near));
+      const old = this.drawn?.side;
+      // Another side only if it is clearly nearer, so it does not jump from one to the other.
+      const side =
+        old !== undefined && near[old]! > near[best]! - 0.15 ? old : best;
+      const { pose: a } = this.drawn ?? { pose: seen };
+      const b = seen;
+      const close =
+        Math.hypot(a.x - b.x, a.y - b.y) < b.size &&
+        Math.abs(a.yaw - b.yaw) < 0.4 &&
+        Math.abs(a.pitch - b.pitch) < 0.4;
+      // A little at a time, so it does not shake.
+      const pose = close
+        ? (Object.fromEntries(
+            (Object.keys(b) as (keyof Pose)[]).map((k) => [
+              k,
+              a[k] + 0.5 * (b[k] - a[k]),
+            ]),
+          ) as Pose)
+        : b;
+      this.drawn = { pose, side };
+      this.gone = 0;
+    } else if (++this.gone > 3) this.drawn = null;
+    if (!this.drawn) return null;
+    const { pose, side } = this.drawn;
+    const m = matrix(pose);
+    const [u, v] = [0, 1, 2].filter((k) => k !== side) as [number, number];
+    const square = (x: number, y: number, h: number): Point[] =>
+      (
+        [
+          [-h, -h],
+          [h, -h],
+          [h, h],
+          [-h, h],
+        ] as const
+      ).map(([i, j]) => {
+        const p = [0, 0, 0];
+        p[side] = 1.5;
+        p[u] = x + i;
+        p[v] = y + j;
+        return project(pose, m, p[0]!, p[1]!, p[2]!);
+      });
+    const out: Outline = {
+      edge: square(0, 0, 1.5),
+      cells: [-1, 0, 1].flatMap((y) =>
+        [-1, 0, 1].map((x) => square(x, y, 0.43)),
+      ),
+    };
+    return out;
   }
 }
+
+/** Whether a cube is the one believed in, in all that is known of that one. */
+const alike = (cube: Cube, { cube: seen, whole }: Belief): boolean =>
+  STICKERS.every((_, i) => {
+    const [a, b] = [letterAt(cube, i), letterAt(seen, i)];
+    return whole ? a === b : (a === "U") === (b === "U");
+  });
+
+/** The two lower rows done, however it is held: the only cubes the top can be read of. */
+const pairs = (cube: Cube): boolean => {
+  const c = upright(cube);
+  return STICKERS.every((s, i) => s.p[1] === 1 || letterAt(c, i) === s.f);
+};

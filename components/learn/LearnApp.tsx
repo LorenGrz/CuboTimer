@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Case } from "@/lib/learn/cases";
 import {
   allCases,
@@ -10,7 +10,6 @@ import {
   type Learn,
 } from "@/lib/learn/progress";
 import { Watcher } from "@/lib/learn/watcher";
-import type { Refs } from "@/lib/learn/vision/color";
 import { registerServiceWorker } from "@/lib/install";
 import { load } from "@/lib/storage";
 import { keepAwake } from "@/lib/wake";
@@ -20,7 +19,8 @@ import { Cases } from "./Cases";
 import { Guide } from "./Guide";
 import { Practice } from "./Practice";
 import { Solver } from "./Solver";
-import { Bar, CAMERA_ID, Status } from "./Status";
+import { CAMERA_ID } from "./Fly";
+import { Bar } from "./Status";
 import { goTo, useHash } from "./useHash";
 import { WatcherProvider } from "./useWatcher";
 
@@ -37,7 +37,7 @@ const LIBRARY = [
  */
 export function LearnApp() {
   const [learn, setLearn] = useState<Learn>(loadLearn);
-  const [watcher] = useState(() => new Watcher(learn.view, learn.refs));
+  const [watcher] = useState(() => new Watcher(learn.view));
   const [settings, setSettings] = useState(false);
   const [section, item] = useHash();
   const tab = LIBRARY.find((t) => t.id === section)?.id ?? "aprender";
@@ -58,19 +58,6 @@ export function LearnApp() {
     if (process.env.NODE_ENV === "production") registerServiceWorker();
   }, []);
   useEffect(() => keepAwake(true), []);
-  const keepRefs = useEffectEvent((refs: Refs) => {
-    if (refs !== learn.refs) change({ refs });
-  });
-  // The colours of this cube are kept for next time.
-  useEffect(
-    () =>
-      watcher.subscribe(() => {
-        const { refs } = watcher.get();
-        if (refs) keepRefs(refs);
-      }),
-    [watcher],
-  );
-
   const props = {
     learn,
     onLearn: change,
@@ -117,7 +104,7 @@ export function LearnApp() {
         </header>
 
         <main className="grid min-h-0 flex-1 gap-5 lg:grid-cols-2 lg:gap-8">
-          <div className="flex min-h-0 items-start">
+          <div className="min-h-0">
             <Camera key={learn.view} view={learn.view} id={CAMERA_ID} />
           </div>
           <div
@@ -127,10 +114,9 @@ export function LearnApp() {
             {tab === "aprender" && (
               <>
                 <Bar />
-                <div className="min-h-0 flex-1">
-                  <Solver />
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <Solver mirrored={learn.view === "facing"} />
                 </div>
-                <Status view={learn.view} />
               </>
             )}
             {tab === "casos" && <Cases {...props} />}
@@ -199,14 +185,13 @@ export function LearnApp() {
               variant="quiet"
               onClick={() => {
                 watcher.forget();
-                change({ refs: null });
                 setSettings(false);
               }}
             >
               Leer el cubo de nuevo
             </Button>
             <p className="text-sm leading-relaxed text-apagado">
-              Hacelo si cambiaste de cubo o de luz y le cuesta seguirte.
+              Hacelo si se quedó con un caso que ya no es.
             </p>
           </Field>
           <Field label="Casos nuevos por día">

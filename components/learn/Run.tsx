@@ -5,14 +5,12 @@ import {
   hear,
   newCoach,
   place,
-  replan,
   type Coach,
 } from "@/lib/learn/coach";
 import type { Cube } from "@/lib/learn/cube";
 import { caseName, explainMove } from "@/lib/learn/explain";
 import type { Phase, Step } from "@/lib/learn/solve";
 import type { EyeEvent } from "@/lib/learn/vision/eye";
-import { undo } from "@/lib/learn/vision/follow";
 import { Button } from "@/components/ui";
 import { Diagram } from "./Diagram";
 import { Moves } from "./Moves";
@@ -46,7 +44,7 @@ export function Run({
 }: {
   start: Cube;
   steps: readonly Step[];
-  /** Whether another way can be worked out after a wrong turn (a solve), or it must be undone (an exercise). */
+  /** Whether it goes on from another cube (a solve), or that is the end of it (an exercise). */
   canReplan?: boolean;
   /** Exercise from memory: the algorithm of a case stays covered until asked for. */
   hide?: boolean;
@@ -105,27 +103,19 @@ export function Run({
     if (canReplan && finished(coach) && events.length)
       next = { ...next, since: null, turns: 0, mistakes: 0 };
     for (const e of events) next = hear(next, e, performance.now());
-    // Their own way is as good: the steps go on from wherever the cube is. In the algorithm of a case a
-    // slip is undone, since the cross and the pairs are on their way back.
-    const learning = coach.steps[place(coach).step]?.case;
-    if (canReplan && next.wrong.length > (learning && !finished(coach) ? 3 : 0))
-      next = replan(next);
     settle(next);
   };
 
   const { step: at, move } = place(coach);
   const step = coach.steps[at];
   const over = finished(coach);
-  const fix = undo(coach.wrong);
-  const nextMove = over ? undefined : (fix[0] ?? step?.moves[move]);
+  const nextMove = over ? undefined : step?.moves[move];
   const covered = hide && !peeked && step?.phase !== "setup" && !over;
   useGuide({
     id: coach.id,
     start: coach.start,
     plan: coach.plan,
     done: coach.done,
-    next: covered ? undefined : nextMove,
-    strict: !canReplan,
     onEvents,
   });
 
@@ -149,33 +139,7 @@ export function Run({
             </div>
           </header>
 
-          {coach.wrong.length > 0 ? (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 rounded-2xl border border-hold p-4"
-            >
-              <p>
-                Hiciste <b className="font-mono">{coach.wrong.join(" ")}</b>{" "}
-                {step?.moves[move] && !covered && (
-                  <>
-                    y tocaba <b className="font-mono">{step.moves[move]}</b>
-                  </>
-                )}
-                . Para volver:
-              </p>
-              <Moves moves={fix} live />
-              {canReplan && (
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setCoach(replan(coach));
-                  }}
-                >
-                  Seguir desde acá
-                </Button>
-              )}
-            </div>
-          ) : covered ? (
+          {covered ? (
             <Button variant="quiet" onClick={() => setPeeked(true)}>
               No me acuerdo, mostralo
             </Button>

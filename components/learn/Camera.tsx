@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { SOLVED } from "@/lib/learn/cube";
-import { drawArrow, onPicture, type Point } from "@/lib/learn/draw";
-import { arc } from "@/lib/learn/explain";
+import type { Point } from "@/lib/learn/draw";
 import {
   openCamera,
   SLOW_MS,
@@ -36,8 +35,8 @@ function message(e: unknown): string {
 export type OnPage = (p: Point) => Point;
 
 /**
- * The camera, on in every section, with the cube outlined wherever it is and an arrow for the next
- * move. Nothing is drawn, nor said, when there is no cube.
+ * The camera, on in every section, with a side of the cube outlined wherever it is. Nothing is drawn, nor
+ * said, when there is no cube.
  */
 export function Camera({ view, id }: { view: View; id: string }) {
   const watcher = useWatcher();
@@ -64,37 +63,34 @@ export function Camera({ view, id }: { view: View; id: string }) {
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, WORK.width, WORK.height);
     if (!outline) return;
-    const trace = (pts: readonly Point[]) => {
+    // Rounded like the stickers, over a soft shadow so it is seen on any colour.
+    const trace = (pts: readonly Point[], round: number) => {
+      const half = (a: Point, b: Point) => ({
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+      });
+      const last = half(pts.at(-1)!, pts[0]!);
       g.beginPath();
-      for (const p of pts) g.lineTo(p.x, p.y);
+      g.moveTo(last.x, last.y);
+      pts.forEach((p, i) => {
+        const to = half(p, pts[(i + 1) % pts.length]!);
+        g.arcTo(p.x, p.y, to.x, to.y, round);
+        g.lineTo(to.x, to.y);
+      });
       g.closePath();
     };
+    const [a, b] = outline.edge as [Point, Point];
+    const cell = Math.hypot(a.x - b.x, a.y - b.y) / 3;
     g.lineJoin = "round";
     g.strokeStyle = "#fff";
-    g.lineWidth = 1.4;
-    for (const cell of outline.cells) {
-      trace(cell);
+    g.shadowColor = "rgba(0,0,0,0.55)";
+    g.shadowBlur = 5;
+    g.lineWidth = 1.1;
+    for (const c of outline.cells) {
+      trace(c, cell * 0.2);
       g.stroke();
     }
-    g.lineWidth = 2;
-    trace(outline.edge);
-    g.stroke();
-    const { next } = watcher;
-    const { axes, towards } = watcher.axes(outline);
-    if (next && axes) {
-      const size = Math.max(
-        ...[axes.x, axes.y, axes.z].map((p) => Math.hypot(p.x, p.y)),
-      );
-      // It grows from where to push to where it goes, again and again.
-      const t = (performance.now() % 1100) / 700;
-      drawArrow(
-        g,
-        arc(next, towards).map((p) => onPicture(axes, p)),
-        size,
-        "#fff",
-        Math.min(1, 0.3 + t),
-      );
-    }
+    g.shadowBlur = 0;
   });
   const fail = useEffectEvent((e: unknown) => {
     setNote("");
@@ -146,18 +142,18 @@ export function Camera({ view, id }: { view: View; id: string }) {
   return (
     <div
       id={id}
-      className="relative aspect-4/3 w-full lg:max-w-[calc((100dvh-6rem)*4/3)] overflow-hidden rounded-3xl bg-mesa"
+      className="relative aspect-4/3 w-full overflow-hidden rounded-3xl bg-mesa lg:aspect-auto lg:h-full"
     >
       <video
         ref={video}
         muted
         playsInline
-        className={`size-full object-cover ${mirror}`}
+        className={`absolute inset-0 size-full object-cover ${mirror}`}
       />
       <canvas
         ref={overlay}
         aria-hidden
-        className={`absolute inset-0 size-full ${mirror}`}
+        className={`absolute inset-0 size-full object-cover ${mirror}`}
       />
       <p
         role="status"
@@ -172,15 +168,10 @@ export function Camera({ view, id }: { view: View; id: string }) {
 /** Without a camera the cube is drawn instead, and the moves are marked by hand. */
 function NoCamera({ error, onRetry }: { error: string; onRetry: () => void }) {
   const { cube } = useLive();
-  const watcher = useWatcher();
   return (
     <div className="flex flex-col items-center gap-3 rounded-3xl bg-mesa p-6">
       <div className="w-full max-w-72">
-        <Cube3D
-          cube={cube ?? SOLVED}
-          next={watcher.next}
-          label="El cubo ahora"
-        />
+        <Cube3D cube={cube ?? SOLVED} label="El cubo ahora" />
       </div>
       <p role="alert" className="text-center text-sm text-hold">
         {error}

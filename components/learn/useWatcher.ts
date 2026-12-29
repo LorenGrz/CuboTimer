@@ -30,6 +30,6 @@ export function useGuide(guide: Guide) {
   const follow = useEffectEvent(() =>
     watcher.follow({ ...guide, onEvents: (events) => hear(events) }),
   );
-  useEffect(() => follow(), [guide.id, guide.done, guide.next, guide.strict]);
+  useEffect(() => follow(), [guide.id, guide.done]);
   useEffect(() => () => watcher.release(), [watcher]);
 }

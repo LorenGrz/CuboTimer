@@ -17,25 +17,17 @@ export function spy(img: Frame, seen: Seen, watcher: Watcher, ms: number) {
   }
   n++;
   if (performance.now() > until) return;
-  const { cube, known } = watcher.get();
+  const { cube, phase, options, facing } = watcher.get();
   channel.postMessage({
     n,
     ms,
     data: img.data,
-    found: seen.found && {
-      cells: seen.found.cells,
-      right: seen.found.right,
-      down: seen.found.down,
-      seen: seen.found.seen,
-    },
     outline: seen.outline,
     events: seen.events.map((e) => e.type + ("move" in e ? ` ${e.move}` : "")),
     cube: cube?.join(),
-    faces: known.faces,
-    missing: known.missing,
-    locked: watcher.tracker?.locked,
-    pose: watcher.tracker?.pose,
-    corner: watcher.tracker?.corner,
-    refs: watcher.tracker?.table.refs,
+    phase,
+    options: options.length,
+    facing,
+    fit: watcher.debug,
   });
 }

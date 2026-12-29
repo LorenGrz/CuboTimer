@@ -349,7 +349,9 @@ export function solveCfop(start: Cube): Step[] {
 
 /** The case the last layer has, to be done from the way it is drawn. */
 export type TopCase = {
-  /** The cube held so that its top looks like the drawing. */
+  /** Turns of the top that put the case as drawn without moving the cube. */
+  before: string[];
+  /** The cube after them, held so that its top looks like the drawing. */
   start: Cube;
   step: Step;
 };
@@ -357,32 +359,38 @@ export type TopCase = {
 const ROUND: readonly (readonly string[])[] = [[], ["y"], ["y2"], ["y'"]];
 
 /**
- * Every way to hold the cube from which the case of its last layer is the one of a drawing: the shortest
- * algorithm, and more than one hold if the case looks the same from several. There is no turn before the
- * algorithm: the top is put as drawn first. Empty if the pairs are not done or there is nothing left.
+ * Every way to have the case of the last layer as it is drawn. With no `front` the whole cube is turned until it
+ * is; with one, that side stays in front of the solver and the top is turned instead. Empty if the pairs are not
+ * done or there is nothing left.
  */
-export function topCases(cube: Cube): TopCase[] {
+export function topCases(cube: Cube, front?: Letter | null): TopCase[] {
   if (!hasF2L(cube) || isSolved(cube)) return [];
   const set = isOriented(cube) ? "pll" : "oll";
   const done = set === "oll" ? isOriented : squared;
+  const holds = ROUND.map((y) => run(cube, y));
+  const mine = holds.find((c) => centerAt(c, "F") === front);
   if (set === "pll" && squared(cube)) {
-    const moves = [...AUF.find((u) => isSolved(run(cube, u)))!];
+    const start = mine ?? cube;
+    const moves = [...AUF.find((u) => isSolved(run(start, u)))!];
     return [
       {
-        start: cube,
+        before: [],
+        start,
         step: {
           phase: "pll",
           title: "Alinear la capa de arriba",
           why: ["Solo falta girar la capa de arriba."],
           moves,
-          start: cube,
+          start,
         },
       },
     ];
   }
+  const ways = mine
+    ? AUF.map((u) => ({ before: [...u], start: run(mine, u) }))
+    : holds.map((start) => ({ before: [], start }));
   const all = LAST_LAYER.filter((c) => c.set === set).flatMap((c) =>
-    ROUND.flatMap((y) => {
-      const start = run(cube, y);
+    ways.flatMap(({ before, start }) => {
       const end = run(start, tokens(c.alg));
       if (!done(end)) return [];
       const last = set === "pll" ? AUF.find((u) => isSolved(run(end, u)))! : [];
@@ -394,7 +402,7 @@ export function topCases(cube: Cube): TopCase[] {
         start,
         case: c,
       };
-      return [{ start, step }];
+      return [{ before, start, step }];
     }),
   );
   const best = all.reduce<TopCase | null>(

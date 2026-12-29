@@ -33,7 +33,7 @@ const place = (v: Vec): number[] => {
   }
   return [top, ...list];
 };
-const CORNERS = (
+export const CORNERS = (
   [
     [1, 1, 1],
     [-1, 1, 1],
@@ -41,7 +41,7 @@ const CORNERS = (
     [1, 1, -1],
   ] as const
 ).map(place);
-const EDGES = (
+export const EDGES = (
   [
     [0, 1, 1],
     [-1, 1, 0],
@@ -50,10 +50,10 @@ const EDGES = (
   ] as const
 ).map(place);
 
-type Option = { order: number[]; turns: number[]; odd: boolean };
+export type Option = { order: number[]; turns: number[]; odd: boolean };
 
 /** Every way to put four pieces in their places so that they show what was seen. */
-function arrange(
+export function arrange(
   places: readonly number[][],
   seen: ReadonlyMap<number, Letter>,
 ): Option[] {
@@ -159,7 +159,7 @@ function holds(side: readonly Letter[]): Letter[][] {
   return [...new Map(out.map((s) => [s.join(""), s])).values()];
 }
 
-function build(corners: Option, edges: Option): Cube {
+export function build(corners: Option, edges: Option): Cube {
   const cube = SOLVED.slice();
   for (const [places, o] of [
     [CORNERS, corners],

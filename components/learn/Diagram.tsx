@@ -1,5 +1,5 @@
 import { caseStart, type Case } from "@/lib/learn/cases";
-import { at, COLOR, letterAt, STICKERS } from "@/lib/learn/cube";
+import { at, COLOR, letterAt, STICKERS, type Cube } from "@/lib/learn/cube";
 import { caseName, pllMoves, topRow } from "@/lib/learn/explain";
 
 const CELL = 22;
@@ -16,12 +16,18 @@ const PAIR = new Set(
 /** A case seen from above, with the top edge of the sides, as in the algorithm sheets. */
 export function Diagram({
   c,
+  cube,
+  arrows = true,
   className = "",
 }: {
   c: Case;
+  /** The real cube, held as drawn, to draw it with its own colours. */
+  cube?: Cube | undefined;
+  /** Where each piece of a PLL goes. */
+  arrows?: boolean;
   className?: string;
 }) {
-  const start = caseStart(c);
+  const start = cube ?? caseStart(c);
   const fill = (i: number) => {
     const letter = letterAt(start, i);
     if (c.set === "oll") return letter === "U" ? COLOR.U : GREY;
@@ -42,7 +48,7 @@ export function Diagram({
     />
   );
   const spot = (v: number) => 40 + v * CELL;
-  const moves = c.set === "pll" ? pllMoves(c, start) : [];
+  const moves = arrows && c.set === "pll" ? pllMoves(c, start) : [];
   return (
     <svg
       viewBox="0 0 100 100"

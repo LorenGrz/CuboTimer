@@ -1,4 +1,4 @@
-import { LETTERS, type Letter } from "../cube";
+import type { Letter } from "../cube";
 
 /** An image as canvas gives it: RGBA, row by row. */
 export type Frame = {
@@ -50,6 +50,8 @@ export const BLUES: readonly Lab[] = [
   toLab(30, 120, 190),
   toLab(45, 160, 200),
   toLab(25, 80, 97),
+  toLab(27, 91, 94),
+  toLab(67, 145, 142),
 ];
 
 // Light changes brightness much more than hue, so brightness counts less.
@@ -72,72 +74,6 @@ const FAMILY: Record<Letter, readonly Lab[]> = {
 export const usual2 = (lab: Lab, l: Letter): number =>
   Math.min(...FAMILY[l].map((ref) => distance2(lab, ref)));
 
-/** 5 bits per channel: 32768 colours, enough for stickers and cheap to look up. */
-const SIZE = 1 << 15;
-const slot = (r: number, g: number, b: number) =>
-  ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-
-let labs: Float32Array | null = null;
-function allLabs(): Float32Array {
-  if (labs) return labs;
-  labs = new Float32Array(SIZE * 3);
-  for (let i = 0; i < SIZE; i++)
-    labs.set(
-      toLab(
-        (((i >> 10) & 31) << 3) | 4,
-        (((i >> 5) & 31) << 3) | 4,
-        ((i & 31) << 3) | 4,
-      ),
-      i * 3,
-    );
-  return labs;
-}
-
 export const SIGMA = 16;
 /** A pixel that is no sticker (a finger, the table) costs this much for every colour, never more. */
 export const MISS = Math.log(0.03);
-
-/** For each colour, how well each of the six stickers explains it: log-likelihoods in LETTERS order. */
-export class ColorTable {
-  readonly scores = new Float32Array(SIZE * 6);
-  refs: Refs;
-
-  constructor(refs: Refs = DEFAULT_REFS) {
-    this.refs = refs;
-    this.learn(refs);
-  }
-
-  learn(refs: Refs) {
-    this.refs = refs;
-    const lab = allLabs();
-    const list = LETTERS.map((l) => refs[l]);
-    for (let i = 0; i < SIZE; i++)
-      for (let c = 0; c < 6; c++) {
-        const ref = list[c]!;
-        const l = LIGHT * (lab[i * 3]! - ref[0]);
-        const a = lab[i * 3 + 1]! - ref[1];
-        const b = lab[i * 3 + 2]! - ref[2];
-        const d2 = l * l + a * a + b * b;
-        this.scores[i * 6 + c] = Math.log(
-          Math.exp(-d2 / (2 * SIGMA * SIGMA)) + 0.03,
-        );
-      }
-  }
-
-  /** Where in `scores` the pixel's six values start, or -1 outside the image. */
-  at(img: Frame, x: number, y: number): number {
-    const px = Math.round(x);
-    const py = Math.round(y);
-    if (px < 0 || py < 0 || px >= img.width || py >= img.height) return -1;
-    const i = (py * img.width + px) * 4;
-    return slot(img.data[i]!, img.data[i + 1]!, img.data[i + 2]!) * 6;
-  }
-}
-
-export function labAt(img: Frame, x: number, y: number): Lab | null {
-  const px = Math.round(x);
-  const py = Math.round(y);
-  if (px < 0 || py < 0 || px >= img.width || py >= img.height) return null;
-  const i = (py * img.width + px) * 4;
-  return toLab(img.data[i]!, img.data[i + 1]!, img.data[i + 2]!);
-}

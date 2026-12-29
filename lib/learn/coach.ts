@@ -1,17 +1,24 @@
 import {
+  amount,
   centerAt,
+  invert,
   hasCross,
   hasF2L,
   heldLike,
   isOriented,
   isSolved,
   run,
-  turn,
-  upright,
   type Cube,
   type Letter,
 } from "./cube";
-import { SLOTS, slotSolved, solveCfop, topCases, type Step } from "./solve";
+import {
+  SLOTS,
+  slotSolved,
+  solveCfop,
+  topCases,
+  type Step,
+  type TopCase,
+} from "./solve";
 import type { EyeEvent } from "./vision/eye";
 
 /** A list of steps being done, with or without the camera telling where it goes. */
@@ -22,12 +29,12 @@ export type Coach = {
   plan: readonly string[];
   start: Cube;
   done: number;
-  wrong: readonly string[];
   /** When it started and when each step ended, in ms. */
   since: number | null;
   ends: readonly number[];
-  /** Turns made in all, the wrong ones too. */
+  /** Turns made in all, the ones taken back too. */
   turns: number;
+  /** Times it went back. */
   mistakes: number;
 };
 
@@ -40,7 +47,6 @@ export function newCoach(start: Cube, steps: readonly Step[]): Coach {
     plan: steps.flatMap((s) => s.moves),
     start,
     done: 0,
-    wrong: [],
     since: null,
     ends: [],
     turns: 0,
@@ -59,11 +65,9 @@ export function place(c: Coach): { step: number; move: number } {
   return { step: c.steps.length, move: 0 };
 }
 
-export const finished = (c: Coach) =>
-  c.done >= c.plan.length && !c.wrong.length;
+export const finished = (c: Coach) => c.done >= c.plan.length;
 
-export const cubeOf = (c: Coach): Cube =>
-  run(run(c.start, c.plan.slice(0, c.done)), c.wrong);
+export const cubeOf = (c: Coach): Cube => run(c.start, c.plan.slice(0, c.done));
 
 /** Moves the plan to `done` moves, noting when each step ended. */
 export function advance(c: Coach, done: number, now: number): Coach {
@@ -73,7 +77,6 @@ export function advance(c: Coach, done: number, now: number): Coach {
   return {
     ...c,
     done: to,
-    wrong: [],
     since: c.since ?? now,
     ends,
     turns: c.turns + Math.max(0, to - c.done),
@@ -86,19 +89,10 @@ export function hear(c: Coach, e: EyeEvent, now: number): Coach {
       // Turned out of sight, or another cube: what is left to do from there, with the clock running.
       return onFrom(c, heldLike(e.cube, cubeOf(c)));
     case "move":
-    case "back":
       return advance(c, e.done, now);
-    case "wrong":
-      return {
-        ...c,
-        since: c.since ?? now,
-        wrong: [...c.wrong, e.move],
-        turns: c.turns + 1,
-        mistakes: c.mistakes + 1,
-      };
-    case "undone":
-      return { ...c, wrong: [] };
-    case "end":
+    case "back":
+      return { ...advance(c, e.done, now), mistakes: c.mistakes + 1 };
+    case "open":
     case "lost":
       return c;
   }
@@ -110,9 +104,6 @@ const onFrom = (c: Coach, cube: Cube): Coach => ({
   turns: c.turns,
   mistakes: c.mistakes,
 });
-
-/** What is left from where the cube is now, whatever was done to get there; the clock and the count go on. */
-export const replan = (c: Coach): Coach => onFrom(c, cubeOf(c));
 
 /** The first thing left to do. */
 export function stageOf(cube: Cube): "f2l" | "oll" | "pll" | "done" {
@@ -144,53 +135,60 @@ export function phasesOf(cube: Cube): Phases {
   };
 }
 
-/** The case of the last layer of a cube, or null if the cross and the pairs are not done or it is solved. */
-export function topCoach(cube: Cube): Coach | null {
-  const [first] = topCases(cube);
-  return first ? newCoach(first.start, [first.step]) : null;
+/**
+ * The case of the last layer of a cube, with that side in front: first the turn of the top that puts it as drawn,
+ * if any, and then its algorithm. Null if the cross and the pairs are not done or it is solved.
+ */
+export function topCoach(cube: Cube, front?: Letter | null): Coach | null {
+  const list = topCases(cube, front);
+  const best = list.reduce<TopCase | null>(
+    (a, b) => (a && turns(a) <= turns(b) ? a : b),
+    null,
+  );
+  if (!best) return null;
+  const { before, start, step } = best;
+  if (!before.length) return newCoach(start, [step]);
+  const first = run(start, invert(before));
+  return newCoach(first, [
+    {
+      phase: step.phase,
+      title: "Poner el caso como en el dibujo",
+      why: [],
+      moves: before,
+      start: first,
+    },
+    step,
+  ]);
 }
+const turns = ({ before }: TopCase) =>
+  before.reduce((n, m) => n + (amount(m) === 2 ? 2 : 1), 0);
 
-/** Slips in an algorithm that can still be undone; after more it is better to look at the cube again. */
-const SLIPS = 3;
+/** Whether the algorithm was started: until then the case can still be turned to another side. */
+export const started = (c: Coach): boolean =>
+  c.done > c.plan.length - c.steps.at(-1)!.moves.length;
 
 /**
- * What the camera heard while the case of a last layer is done, starting from the drawing. The next case comes
- * by itself when one ends. Null when the cube is no longer in its last layer.
+ * What the camera heard while the case of a last layer is done. The next case comes by itself when one ends.
+ * `front` is the side the solver has in front now, if it is known.
  */
 export function hearTop(
   c: Coach,
   events: readonly EyeEvent[],
   now: number,
-): Coach | null {
+  front: Letter | null = null,
+): Coach {
   let next = c;
   for (const e of events) {
-    if (e.type === "lost") return null;
     if (e.type === "cube") {
-      const other = topCoach(e.cube);
-      return other && keep(next, other);
+      const other = topCoach(e.cube, front ?? centerAt(c.start, "F"));
+      if (other) next = keep(next, other);
+      continue;
     }
     next = hear(next, e, now);
   }
-  const cube = cubeOf(next);
-  if (finished(next)) {
-    const after = topCoach(cube);
-    return after ? keep(next, after) : next;
-  }
-  if (!next.wrong.length) return next;
-  // The same case may be started from another side of the cube, where it looks the same.
-  const is = upright(cube).join();
-  for (const { start, step } of topCases(c.start)) {
-    let at = start;
-    for (const [i, move] of step.moves.entries()) {
-      at = turn(at, move);
-      if (upright(at).join() === is)
-        return keep(next, advance(newCoach(start, [step]), i + 1, now));
-    }
-  }
-  // Only the top was turned: the case is the same, seen from another side.
-  const again = c.done === 0 ? topCoach(cube) : null;
-  if (again) return keep(next, again);
-  return next.wrong.length > SLIPS ? null : next;
+  if (!finished(next)) return next;
+  const after = topCoach(cubeOf(next), centerAt(c.start, "F"));
+  return after ? keep(next, after) : next;
 }
 
 const keep = (from: Coach, to: Coach): Coach => ({

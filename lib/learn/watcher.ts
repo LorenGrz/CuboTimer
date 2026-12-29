@@ -1,18 +1,10 @@
+import { facesOf } from "./facelets";
 import { PHASES, phasesOf, type PhaseName } from "./coach";
-import { centerAt, NORMAL, type Cube, type Letter, type Vec } from "./cube";
-import type { Point } from "./draw";
-import type { Outline } from "./vision/outline";
-import type { Refs, Frame } from "./vision/color";
-import {
-  Eye,
-  type EyeEvent,
-  type Fresh,
-  type Known,
-  type Lately,
-  type Seen,
-} from "./vision/eye";
+import { isOriented, LETTERS, upright, type Cube, type Letter } from "./cube";
 import { WORK } from "./vision/camera";
-import { cornerOf, type View } from "./vision/pose";
+import type { Frame } from "./vision/color";
+import { Eye, type EyeEvent, type Fresh, type Seen } from "./vision/eye";
+import type { View } from "./vision/pose";
 
 /** Moves somebody wants done: the camera says how they go. */
 export type Guide = {
@@ -21,56 +13,65 @@ export type Guide = {
   start: Cube;
   plan: readonly string[];
   done: number;
-  /** The move to draw an arrow for. */
-  next: string | undefined;
-  /** An exercise: another cube than the ones of the plan is a mistake, not another start. */
-  strict: boolean;
   onEvents: (events: EyeEvent[]) => void;
 };
+
+/** The cube unfolded with yellow up and blue in front; null where it is not known. */
+export type Net = Record<Letter, readonly (Letter | null)[]>;
 
 /** What the app knows of the cube right now, wherever in the app. */
 export type Live = {
   cube: Cube | null;
-  known: Known;
+  /** Whether all of it was seen or worked out, not only the case it has. */
+  whole: boolean;
+  net: Net;
+  /** The last side seen for the first time, for its flight to the drawing. */
+  fresh: (Fresh & { id: number }) | null;
   /** The phase the solve is in. An algorithm undoes some of what is done on its way: that is not going back. */
   phase: PhaseName | null;
-  refs: Refs | null;
-  /** The sides seen lately while the cube is not known. */
-  lately: Lately[];
-  /** The last side read, for its flight to the drawing. */
-  fresh: (Fresh & { id: number }) | null;
+  /** While the cube is not known, the last layers it can be, one for each case. */
+  options: readonly Cube[];
+  /** The side the solver has in front right now, if it can be told. */
+  facing: Letter | null;
 };
+
+const EMPTY = Object.fromEntries(
+  LETTERS.map((f) => [
+    f,
+    Array.from({ length: 9 }, (_, i) => (i === 4 ? f : null)),
+  ]),
+) as unknown as Net;
 
 /** How long the cube has to stay taken apart, out of any algorithm, to say the solve went back. */
 const BACK_MS = 4000;
+/** Pictures the list of cases has to stay the same to be shown. */
+const CALM = 10;
 
 /**
  * The one eye of the app. The camera hands it every frame; whoever shows the cube listens to `live`, and
- * whoever wants some moves done sets a guide. With no guide it just follows the cube wherever it goes.
+ * whoever wants some moves done sets a guide. With no guide it just looks at the cube.
  */
 export class Watcher {
   private eye: Eye;
   private readonly heard = new Set<() => void>();
   private guide: Guide | null = null;
   private key = "";
-  private live: Live;
-  private n = 0;
+  private flights = 0;
+  private live: Live = {
+    cube: null,
+    whole: false,
+    net: EMPTY,
+    fresh: null,
+    phase: null,
+    options: [],
+    facing: null,
+  };
+  private coming = { key: "", options: [] as readonly Cube[], frames: 0 };
   /** Since when the cube is in an earlier phase than the one reached. */
   private behind: number | null = null;
 
-  constructor(
-    view: View,
-    private refs: Refs | null,
-  ) {
-    this.eye = new Eye(cornerOf(view), WORK.width, WORK.height);
-    this.live = {
-      cube: null,
-      known: this.eye.known,
-      phase: null,
-      lately: [],
-      refs,
-      fresh: null,
-    };
+  constructor(view: View) {
+    this.eye = new Eye(view, WORK.width, WORK.height);
   }
 
   subscribe = (f: () => void) => {
@@ -81,83 +82,50 @@ export class Watcher {
   };
   get = (): Live => this.live;
 
-  get next(): string | undefined {
-    return this.guide?.next;
-  }
-  /** The axes of the cube in the picture, as the solver holds it: what R or U means now. */
-  axes(outline: Outline): Pick<Outline, "axes" | "towards"> {
-    const { axes, towards } = outline;
-    const hold = this.eye.follower?.hold;
-    if (!axes || !towards || !hold) return {};
-    const own = (f: Letter) => NORMAL[centerAt(hold, f)];
-    const [x, y, z] = [own("R"), own("U"), own("F")];
-    const part = (v: Vec): Point => ({
-      x: v[0] * axes.x.x + v[1] * axes.y.x + v[2] * axes.z.x,
-      y: v[0] * axes.x.y + v[1] * axes.y.y + v[2] * axes.z.y,
-    });
-    const dot = (v: Vec) => v.reduce((s, n, i) => s + n * towards[i]!, 0);
-    return {
-      axes: { o: axes.o, x: part(x), y: part(y), z: part(z) },
-      towards: [dot(x), dot(y), dot(z)],
-    };
-  }
-  get tracker() {
-    return this.eye.follower?.tracker;
-  }
-  /** How sure it is of the side in view while the cube is not known. */
-  get progress(): number {
-    return this.eye.progress;
+  /** For tuning only. */
+  get debug() {
+    return this.eye.debug;
   }
 
   follow(guide: Guide) {
     const { eye } = this;
-    eye.strict = guide.strict;
-    if (eye.follower?.id !== guide.id || !this.guide)
-      eye.begin(guide.start, guide.plan, guide.id, this.refs ?? undefined);
-    if (eye.follower?.done !== guide.done) eye.jump(guide.done);
+    if (eye.id !== guide.id || !this.guide)
+      eye.begin(guide.start, guide.plan, guide.id);
+    if (eye.done !== guide.done) eye.jump(guide.done);
     this.guide = guide;
-    this.tell(null);
+    this.tell();
   }
 
   release() {
     this.guide = null;
-    this.eye.strict = false;
-    this.loose();
+    this.eye.loose();
   }
 
   /** Somebody says which cube it is. */
   assume(cube: Cube) {
-    this.eye.begin(cube, [], 0, this.refs ?? undefined);
-    this.guide?.onEvents([{ type: "cube", cube, refs: this.eye.refs }]);
-    this.tell(null, true);
+    this.eye.forget();
+    this.eye.begin(cube, [], 0);
+    this.eye.loose();
+    this.guide?.onEvents([{ type: "cube", cube }]);
+    this.tell(true);
   }
 
-  /** Starts from nothing: another cube, or another light. */
+  /** Starts from nothing. */
   forget() {
     this.eye.forget();
-    this.refs = null;
-    this.tell(null, true);
+    this.tell(true);
   }
 
   read(img: Frame): Seen {
     const seen = this.eye.read(img);
-    const { events, fresh } = seen;
-    for (const e of events) if (e.type === "cube") this.refs = e.refs;
-    if (events.length)
-      if (this.guide) this.guide.onEvents(events);
-      else this.loose();
+    const { events } = seen;
+    if (events.length) this.guide?.onEvents(events);
     this.tell(
-      fresh,
       events.some((e) => e.type === "lost") ||
         (events.some((e) => e.type === "cube") && !this.live.cube),
+      seen.fresh,
     );
     return seen;
-  }
-
-  /** With no moves expected, wherever the cube is now is a new start. */
-  private loose() {
-    const now = this.eye.follower?.now;
-    if (now) this.eye.begin(now, [], 0);
   }
 
   /** The phase to show for a cube: the one reached, unless it was really taken apart. */
@@ -177,29 +145,56 @@ export class Watcher {
     return now;
   }
 
-  private tell(fresh: Fresh | null, anew = false) {
+  /** The cases it can be, changed only when they last: they come and go while the cube moves. */
+  private calm(options: readonly Cube[]): readonly Cube[] {
+    const key = options.map((c) => c.join()).join("/");
+    if (key !== this.coming.key) this.coming = { key, options, frames: 0 };
+    return ++this.coming.frames > CALM ? options : this.live.options;
+  }
+
+  /** All that is known, as the cube unfolded. */
+  private net(cube: Cube | null): Net {
+    const { sides, whole } = this.eye;
+    const faces = cube && facesOf(upright(cube));
+    return Object.fromEntries(
+      LETTERS.map((f) => [
+        f,
+        Array.from({ length: 9 }, (_, i) => {
+          const sure = faces?.[f][i];
+          // Of a last layer known only by its case, the yellows and the rows below.
+          if (sure && (whole || sure === "U" || (f !== "U" && i > 2)))
+            return sure;
+          return i === 4 ? f : cube ? null : (sides.get(f)?.[i] ?? null);
+        }),
+      ]),
+    ) as unknown as Net;
+  }
+
+  private tell(anew = false, fresh: Fresh | null = null) {
     const { eye } = this;
-    const cube = eye.follower?.now ?? null;
-    const { known } = eye;
-    const lately = cube ? [] : eye.lately;
-    // Out of sight half way through an algorithm it is still in that phase, unless it is seen mixed.
-    const mixed = lately.filter((l) => !l.pairs).length > 2;
-    const { phase: old } = this.live;
+    const cube = eye.now;
+    const options = cube ? [] : this.calm(eye.belief?.options ?? []);
+    const [first] = options;
     const phase = cube
       ? this.phaseOf(cube, anew)
-      : mixed || old === "done"
-        ? null
-        : old;
-    const key = `${lately.map((l) => l.letters.join("")).join("")}|${phase}|${cube?.join() ?? ""}|${known.missing.join("")}|${known.problem?.kind ?? ""}|${Object.values(known.faces).flat().join("")}`;
+      : first
+        ? isOriented(first)
+          ? "pll"
+          : "oll"
+        : null;
+    const { facing, whole } = eye;
+    const net = this.net(cube);
+    const key = `${whole}|${Object.values(net).join("/")}|${phase}|${cube?.join() ?? ""}|${options.map((c) => c.join()).join("/")}|${facing}`;
     if (key === this.key && !fresh) return;
     this.key = key;
     this.live = {
       cube: same(cube, this.live.cube) ? this.live.cube : cube,
-      known,
+      whole,
+      net,
+      fresh: fresh ? { ...fresh, id: ++this.flights } : this.live.fresh,
       phase,
-      lately,
-      refs: this.refs,
-      fresh: fresh ? { ...fresh, id: ++this.n } : this.live.fresh,
+      options,
+      facing,
     };
     this.heard.forEach((f) => f());
   }

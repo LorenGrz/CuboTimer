@@ -1,62 +1,50 @@
 import { COLOR, COLOR_NAME, LETTERS, type Letter } from "@/lib/learn/cube";
+import type { Net } from "@/lib/learn/watcher";
 
-const SPOT: Record<Letter, [number, number]> = {
-  U: [1, 0],
-  L: [0, 1],
-  F: [1, 1],
-  R: [2, 1],
-  B: [3, 1],
-  D: [1, 2],
+const SPOT: Record<Letter, string> = {
+  U: "col-start-2 row-start-1",
+  L: "col-start-1 row-start-2",
+  F: "col-start-2 row-start-2",
+  R: "col-start-3 row-start-2",
+  B: "col-start-4 row-start-2",
+  D: "col-start-2 row-start-3",
 };
 
-export type FlatFaces = Record<Letter, readonly (Letter | null)[]>;
-
-/** The cube unfolded. What is not known yet is grey; with `onPaint` its stickers are buttons. */
+/** The cube unfolded, filled in as it is seen: what is not known yet is grey. */
 export function Flat({
-  faces,
-  onPaint,
+  net,
+  landing = null,
   className = "",
 }: {
-  faces: FlatFaces;
-  onPaint?: ((side: Letter, cell: number) => void) | undefined;
+  net: Net;
+  /** A side whose stickers are on their way: each is filled in as it lands. */
+  landing?: Letter | null;
   className?: string;
 }) {
   return (
     <div
-      role={onPaint ? "group" : "img"}
-      aria-label="El cubo desplegado"
-      className={`grid grid-cols-4 grid-rows-3 gap-[2.5%] ${className}`}
+      role="img"
+      aria-label="Tu cubo desplegado"
+      className={`grid aspect-4/3 w-full grid-cols-4 grid-rows-3 gap-[2%] ${className}`}
     >
       {LETTERS.map((f) => (
         <div
           key={f}
-          style={{ gridColumn: SPOT[f][0] + 1, gridRow: SPOT[f][1] + 1 }}
-          className="grid aspect-square grid-cols-3 gap-[3%] rounded-lg p-[3%]"
+          title={`Cara ${COLOR_NAME[f]}`}
+          className={`grid grid-cols-3 grid-rows-3 gap-[4%] ${SPOT[f]}`}
         >
-          {faces[f].map((c, i) => {
-            const style = { background: c ? COLOR[c] : "var(--veta)" };
-            const look =
-              "aspect-square rounded-[18%] transition-colors duration-300";
-            return onPaint ? (
-              <button
-                key={i}
-                data-cell={`${f}${i}`}
-                type="button"
-                disabled={i === 4}
-                aria-label={`Cara ${COLOR_NAME[f]}, sticker ${i + 1}: ${c ? COLOR_NAME[c] : "sin leer"}`}
-                onClick={() => onPaint(f, i)}
-                style={style}
-                className={look}
-              />
-            ) : (
-              <span
-                key={i}
-                data-cell={`${f}${i}`}
-                style={style}
-                className={look}
-              />
-            );
-          })}
+          {net[f].map((c, i) => (
+            <span
+              key={i}
+              data-cell={`${f}${i}`}
+              style={{
+                background: c ? COLOR[c] : "var(--veta)",
+                transitionDelay:
+                  landing === f ? `${540 + i * 35}ms` : undefined,
+              }}
+              className="rounded-[18%] transition-colors duration-300"
+            />
+          ))}
         </div>
       ))}
     </div>

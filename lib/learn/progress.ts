@@ -1,7 +1,5 @@
 import { LAST_LAYER, type Case } from "./cases";
-import { LETTERS } from "./cube";
 import { f2lCases } from "./f2l";
-import type { Refs } from "./vision/color";
 import type { View } from "./vision/pose";
 
 /** What is remembered of a case: how well it is known (`box`), when to see it again and the best time. */
@@ -16,8 +14,6 @@ export type Card = {
 
 export type Learn = {
   view: View;
-  /** How the colours of this cube look in this light, learnt when its sides were read. */
-  refs: Refs | null;
   perDay: number;
   cards: Record<string, Card>;
 };
@@ -31,7 +27,6 @@ export const KNOWN = 3;
 
 export const emptyLearn: Learn = {
   view: "facing",
-  refs: null,
   perDay: 3,
   cards: {},
 };
@@ -48,15 +43,6 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const num = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
 
-function parseRefs(v: unknown): Refs | null {
-  if (!isRecord(v)) return null;
-  const ok = LETTERS.every((l) => {
-    const c = v[l];
-    return Array.isArray(c) && c.length === 3 && c.every(num);
-  });
-  return ok ? (v as Refs) : null;
-}
-
 /** Narrows what is in storage; anything unknown falls back to the default. */
 export function parseLearn(raw: unknown): Learn {
   const r = isRecord(raw) ? raw : {};
@@ -72,7 +58,6 @@ export function parseLearn(raw: unknown): Learn {
   }
   return {
     view: r.view === "mine" ? "mine" : "facing",
-    refs: parseRefs(r.refs),
     perDay: num(r.perDay) && r.perDay > 0 ? r.perDay : emptyLearn.perDay,
     cards,
   };
