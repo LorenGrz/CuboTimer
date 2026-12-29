@@ -9,6 +9,7 @@ import { load } from "@/lib/storage";
 import { keepAwake } from "@/lib/wake";
 import {
   arrowKeys,
+  Button,
   Field,
   IconButton,
   Segmented,
@@ -59,7 +60,9 @@ export function LearnApp() {
     onPractice: (c: Case) => go("practice", c),
   };
   return (
-    <div className="mx-auto min-h-dvh max-w-6xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:px-8">
+    <div
+      className={`mx-auto min-h-dvh ${busy ? "max-w-app" : "max-w-6xl"} px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:px-8`}
+    >
       <header className="mb-8 flex h-12 items-center justify-between gap-1">
         <Link
           href="/"
@@ -141,6 +144,22 @@ export function LearnApp() {
             Enfrente: la webcam o la cámara de selfie, que ve la parte de atrás
             del cubo. De mi lado: un celu apoyado que mira el cubo igual que
             vos.
+          </p>
+        </Field>
+        <Field label="Tu cubo">
+          <Button
+            variant="quiet"
+            disabled={!learn.refs}
+            className="disabled:opacity-40"
+            onClick={() => {
+              change({ refs: null });
+              setSettings(false);
+            }}
+          >
+            Volver a leer los colores
+          </Button>
+          <p className="text-sm leading-relaxed text-apagado">
+            Hacelo si cambiaste de cubo o de luz y le cuesta seguirte.
           </p>
         </Field>
         <Field label="Casos nuevos por día">

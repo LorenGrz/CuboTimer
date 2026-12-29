@@ -7,18 +7,12 @@ import {
   WCA_HOLD,
   type Step,
 } from "@/lib/learn/solve";
-import type { Refs } from "@/lib/learn/vision/color";
 import { scramble } from "@/lib/scramble";
 import { Button, Switch } from "@/components/ui";
 import { Run, seconds, type Result } from "./Run";
 import { Scanner } from "./Scanner";
 
-type Job = {
-  start: Cube;
-  steps: Step[];
-  free: boolean;
-  refs?: Refs | undefined;
-};
+type Job = { start: Cube; steps: Step[]; free: boolean };
 
 const MOVE = /^[URFDLB](2|')?$/;
 
@@ -34,7 +28,7 @@ const mixing = (moves: string[]): Step => ({
   start: WCA_HOLD,
 });
 
-/** Solves a cube with you: scanned, mixed with a guide or painted, step by step or only when a case comes up. */
+/** Reads the cube and solves it with you: step by step, or only the cases of the last layer as they come up. */
 export function Solver({
   learn,
   onLearn,
@@ -42,15 +36,15 @@ export function Solver({
   learn: Learn;
   onLearn: (patch: Partial<Learn>) => void;
 }) {
-  const [job, setJob] = useState<Job | "scan" | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
   const [free, setFree] = useState(true);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
-  const solve = (start: Cube, refs?: Refs) => {
+  const solve = (start: Cube) => {
     setResult(null);
-    setJob({ start, steps: solveCfop(start), free, refs });
+    setJob({ start, steps: solveCfop(start), free });
   };
   const mix = (moves: string[]) => {
     const start = fromScramble(moves.join(" "));
@@ -65,19 +59,14 @@ export function Solver({
   const typed = tokens(text.replace(/[’´`]/g, "'"));
   const valid = typed.length > 0 && typed.every((t) => MOVE.test(t));
 
-  if (job === "scan")
-    return <Scanner view={learn.view} camera={learn.camera} onCube={solve} />;
-
   if (job)
     return (
       <Run
         start={job.start}
         steps={job.steps}
         free={job.free}
-        refs={job.refs}
+        refs={learn.refs ?? undefined}
         view={learn.view}
-        camera={learn.camera}
-        onCamera={(camera) => onLearn({ camera })}
         canReplan
         onEnd={setResult}
       >
@@ -94,81 +83,66 @@ export function Solver({
     );
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <div>
-        <h1 className="font-display text-3xl">Resolver</h1>
-        <p className="mt-2 text-apagado">
-          Decime cómo está tu cubo. Yo te sigo con la cámara y te muestro el
-          caso y el algoritmo cuando aparecen.
-        </p>
-      </div>
-      <Switch
-        label="La cruz y el F2L los hago yo"
-        hint="Aparecen solo los casos de la última capa. Apagado, te guío desde la cruz."
-        checked={free}
-        onChange={setFree}
-      />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Button className="h-auto py-5" onClick={() => setJob("scan")}>
-          Mi cubo ya está mezclado
-          <span className="block text-sm font-normal opacity-70">
-            Lo leemos cara por cara
-          </span>
-        </Button>
-        <Button
-          variant="quiet"
-          className="h-auto py-5"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            scramble(3)
-              .then((s) => mix(tokens(s)))
-              // Offline before the scrambler was kept: random turns do too.
-              .catch(() => mix(randomMoves()))
-              .finally(() => setBusy(false));
-          }}
-        >
-          {busy ? "Buscando una mezcla…" : "Está resuelto, dame una mezcla"}
-          <span className="block text-sm font-normal opacity-70">
-            Sin escanear nada
-          </span>
-        </Button>
-      </div>
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valid) solve(fromScramble(typed.join(" ")));
-        }}
-      >
-        <label htmlFor="scr" className="text-sm text-apagado">
-          O pegá el scramble con el que lo mezclaste
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="scr"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="R U R' U' F2 …"
-            className="h-13 min-w-0 flex-1 rounded-2xl border border-veta bg-mesa px-4 font-mono"
-          />
+    <Scanner
+      view={learn.view}
+      onCube={(cube, refs) => {
+        onLearn({ refs });
+        solve(cube);
+      }}
+    >
+      <div className="flex flex-col gap-4 border-t border-veta pt-4">
+        <Switch
+          label="La cruz y el F2L los hago yo"
+          hint="Te muestro solo los casos de la última capa. Apagado, te guío desde la cruz."
+          checked={free}
+          onChange={setFree}
+        />
+        {/* The colours have to be known before following a mix. */}
+        {learn.refs && (
           <Button
-            type="submit"
-            disabled={!valid}
-            className="disabled:opacity-40"
+            variant="quiet"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              scramble(3)
+                .then((s) => mix(tokens(s)))
+                // Offline before the scrambler was kept: random turns do too.
+                .catch(() => mix(randomMoves()))
+                .finally(() => setBusy(false));
+            }}
           >
-            Resolver
+            {busy ? "Buscando una mezcla…" : "Está resuelto, dame una mezcla"}
           </Button>
-        </div>
-        {text && !valid && (
-          <p role="alert" className="text-sm text-hold">
-            Solo U, D, R, L, F y B, con &apos; o 2, separados por espacios.
-          </p>
         )}
-      </form>
-    </div>
+        {learn.refs && (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid) solve(fromScramble(typed.join(" ")));
+            }}
+          >
+            <input
+              id="scr"
+              aria-label="El scramble con el que lo mezclaste"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="O pegá el scramble"
+              className="h-13 min-w-0 flex-1 rounded-2xl border border-veta bg-mesa px-4 font-mono"
+            />
+            <Button
+              type="submit"
+              disabled={!valid}
+              className="disabled:opacity-40"
+            >
+              Resolver
+            </Button>
+          </form>
+        )}
+      </div>
+    </Scanner>
   );
 }

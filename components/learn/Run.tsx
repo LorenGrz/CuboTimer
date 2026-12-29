@@ -11,6 +11,7 @@ import {
   type Coach,
 } from "@/lib/learn/coach";
 import { hasCross, type Cube } from "@/lib/learn/cube";
+import { facesOf } from "@/lib/learn/facelets";
 import { caseName, explainMove } from "@/lib/learn/explain";
 import { pairsDone, type Phase, type Step } from "@/lib/learn/solve";
 import type { Refs } from "@/lib/learn/vision/color";
@@ -19,8 +20,10 @@ import type { View } from "@/lib/learn/vision/pose";
 import { Button } from "@/components/ui";
 import { Cube3D } from "./Cube3D";
 import { Diagram } from "./Diagram";
+import { Flat } from "./Flat";
 import { Live } from "./Live";
 import { Moves } from "./Moves";
+import { Stage } from "./Stage";
 
 export const PHASE_NAME: Record<Phase, string> = {
   setup: "Preparar",
@@ -36,15 +39,13 @@ export type Result = { ms: number; turns: number; mistakes: number };
 export const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
 /**
- * Does a list of steps with the solver: the camera (or the 3D cube) on the left, and on the right the
- * case that came up with its drawing, its algorithm filling up move by move, and why it is that one.
+ * Does a list of steps with the solver: the camera on the right (the 3D cube if there is none), and on the
+ * left the case that came up with its drawing, its algorithm filling up move by move, and why it is that one.
  */
 export function Run({
   start,
   steps,
   view,
-  camera,
-  onCamera,
   refs,
   canReplan = false,
   free = false,
@@ -55,8 +56,6 @@ export function Run({
   start: Cube;
   steps: readonly Step[];
   view: View;
-  camera: boolean;
-  onCamera: (on: boolean) => void;
   refs?: Refs | undefined;
   /** Whether another way can be worked out after a wrong turn (a solve), or it must be undone (an exercise). */
   canReplan?: boolean;
@@ -135,9 +134,24 @@ export function Run({
   const cube = cubeOf(coach);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-10">
-      <div className="flex flex-col gap-3">
-        {camera && !error ? (
+    <Stage
+      camera={
+        error ? (
+          <>
+            <Cube3D
+              cube={cube}
+              last={last}
+              next={covered ? undefined : nextMove}
+              label="El cubo ahora"
+            />
+            <p role="alert" className="text-sm text-hold">
+              {error}
+            </p>
+            <Button variant="quiet" onClick={() => setError("")}>
+              Probar la cámara de nuevo
+            </Button>
+          </>
+        ) : (
           <Live
             track={{
               id: coach.id,
@@ -151,130 +165,103 @@ export function Run({
             onEvents={onEvents}
             onError={setError}
           />
-        ) : (
-          <div className="mx-auto w-full max-w-md">
-            <Cube3D
-              cube={cube}
-              last={last}
-              next={covered ? undefined : nextMove}
-              label="El cubo ahora"
-            />
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-hold">
-            {error}
-          </p>
-        )}
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setError("");
-            onCamera(error ? true : !camera);
-          }}
-        >
-          {camera && !error ? "Seguir sin cámara" : "Usar la cámara"}
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-5">
-        {!coach.free && <Timeline coach={coach} at={at} />}
-        {over ? (
-          children
-        ) : coach.free ? (
-          <Alone coach={coach} onHelp={() => setCoach(guided(coach))} />
-        ) : (
-          <section
-            key={`${coach.id}-${at}`}
-            className="rise flex flex-col gap-5"
-          >
-            <header className="flex items-center gap-5">
-              {step?.case && <Diagram c={step.case} className="w-28 sm:w-36" />}
-              <div>
-                <p className="text-sm text-apagado">
-                  {step && PHASE_NAME[step.phase]}
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl">
-                  {step?.case ? caseName(step.case) : step?.title}
-                </h2>
-              </div>
-            </header>
-
-            {coach.wrong.length > 0 ? (
-              <div
-                role="alert"
-                className="flex flex-col gap-3 rounded-2xl border border-hold p-4"
-              >
-                <p>
-                  Hiciste <b className="font-mono">{coach.wrong.join(" ")}</b>{" "}
-                  {step?.moves[move] && !covered && (
-                    <>
-                      y tocaba <b className="font-mono">{step.moves[move]}</b>
-                    </>
-                  )}
-                  . Para volver:
-                </p>
-                <Moves moves={fix} live />
-                {canReplan && (
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      setLast(undefined);
-                      setCoach(guided(coach));
-                    }}
-                  >
-                    Seguir desde acá
-                  </Button>
-                )}
-              </div>
-            ) : covered ? (
-              <Button variant="quiet" onClick={() => setPeeked(true)}>
-                No me acuerdo, mostralo
-              </Button>
-            ) : (
-              step && (
-                <>
-                  <Moves
-                    moves={step.moves}
-                    done={move}
-                    live
-                    onJump={(n) => go(coach.done - move + n)}
-                  />
-                  {nextMove && (
-                    <p aria-live="polite" className="text-lg">
-                      <b className="font-mono">{nextMove}</b>:{" "}
-                      {explainMove(nextMove)}
-                    </p>
-                  )}
-                </>
-              )
-            )}
-
-            {!covered && step && step.why.length > 0 && (
-              <ul className="flex flex-col gap-2 leading-relaxed text-apagado">
-                {step.why.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            )}
-
-            <div className="flex gap-3">
-              <Button
-                variant="quiet"
-                disabled={coach.done === 0}
-                onClick={() => go(coach.done - 1)}
-                className="disabled:opacity-40"
-              >
-                Atrás
-              </Button>
-              <Button className="flex-1" onClick={() => go(coach.done + 1)}>
-                Ya lo hice
-              </Button>
+        )
+      }
+    >
+      {!coach.free && <Timeline coach={coach} at={at} />}
+      {over ? (
+        children
+      ) : coach.free ? (
+        <Alone coach={coach} onHelp={() => setCoach(guided(coach))} />
+      ) : (
+        <section key={`${coach.id}-${at}`} className="rise flex flex-col gap-5">
+          <header className="flex items-center gap-5">
+            {step?.case && <Diagram c={step.case} className="w-28 sm:w-36" />}
+            <div>
+              <p className="text-sm text-apagado">
+                {step && PHASE_NAME[step.phase]}
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl">
+                {step?.case ? caseName(step.case) : step?.title}
+              </h2>
             </div>
-          </section>
-        )}
-      </div>
-    </div>
+          </header>
+
+          {coach.wrong.length > 0 ? (
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-2xl border border-hold p-4"
+            >
+              <p>
+                Hiciste <b className="font-mono">{coach.wrong.join(" ")}</b>{" "}
+                {step?.moves[move] && !covered && (
+                  <>
+                    y tocaba <b className="font-mono">{step.moves[move]}</b>
+                  </>
+                )}
+                . Para volver:
+              </p>
+              <Moves moves={fix} live />
+              {canReplan && (
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setLast(undefined);
+                    setCoach(guided(coach));
+                  }}
+                >
+                  Seguir desde acá
+                </Button>
+              )}
+            </div>
+          ) : covered ? (
+            <Button variant="quiet" onClick={() => setPeeked(true)}>
+              No me acuerdo, mostralo
+            </Button>
+          ) : (
+            step && (
+              <>
+                <Moves
+                  moves={step.moves}
+                  done={move}
+                  live
+                  onJump={(n) => go(coach.done - move + n)}
+                />
+                {nextMove && (
+                  <p aria-live="polite" className="text-lg">
+                    <b className="font-mono">{nextMove}</b>:{" "}
+                    {explainMove(nextMove)}
+                  </p>
+                )}
+              </>
+            )
+          )}
+
+          {!covered && step && step.why.length > 0 && (
+            <ul className="flex flex-col gap-2 leading-relaxed text-apagado">
+              {step.why.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex gap-3">
+            <Button
+              variant="quiet"
+              disabled={coach.done === 0}
+              onClick={() => go(coach.done - 1)}
+              className="disabled:opacity-40"
+            >
+              Atrás
+            </Button>
+            <Button className="flex-1" onClick={() => go(coach.done + 1)}>
+              Ya lo hice
+            </Button>
+          </div>
+        </section>
+      )}
+      <Flat faces={facesOf(cube)} className="max-w-72" />
+    </Stage>
   );
 }
 

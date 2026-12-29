@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_REFS } from "./vision/color";
 import {
   emptyLearn,
   grade,
@@ -11,14 +12,20 @@ import {
 
 describe("progress", () => {
   it("should fall back to defaults when storage holds nothing useful", () => {
-    for (const raw of [null, 3, "x", [], { cards: { o1: { box: "a" } } }])
+    for (const raw of [
+      null,
+      3,
+      "x",
+      [],
+      { cards: { o1: { box: "a" } }, refs: { U: 1 } },
+    ])
       expect(parseLearn(raw)).toEqual(emptyLearn);
   });
 
   it("should keep a saved state as it was", () => {
     const l = {
       view: "mine" as const,
-      camera: false,
+      refs: DEFAULT_REFS,
       perDay: 5,
       cards: { p1: { box: 2, due: 10, first: 7, best: 1800 } },
     };

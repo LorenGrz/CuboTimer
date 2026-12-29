@@ -55,7 +55,7 @@ export function Cube3D({
     };
     g.clearRect(0, 0, size, size);
     g.lineJoin = "round";
-    for (const p of polygons(from, pose, "mine", turning)) {
+    for (const p of polygons(from, pose, 0, turning)) {
       g.beginPath();
       p.pts.forEach((q, i) => {
         if (i) g.lineTo(q.x, q.y);
@@ -70,7 +70,7 @@ export function Cube3D({
       g.stroke();
     }
     if (next && !turning)
-      drawArrow(g, arc(next), pose, "mine", css.getPropertyValue("--texto"));
+      drawArrow(g, arc(next), pose, 0, css.getPropertyValue("--texto"));
   });
 
   // The canvas is an outside system: it is drawn after each render, and frame by frame while a turn runs.

@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { caseStart, LAST_LAYER } from "../cases";
-import { SOLVED, tokens, turn, type Cube, type Vec } from "../cube";
+import { run, SOLVED, tokens, turn, type Cube, type Vec } from "../cube";
+import { toLab, type Refs } from "./color";
 import { Follower, undo, type FollowEvent } from "./follow";
-import { guidePose, type View } from "./pose";
-import { render, type Scene } from "./scene";
+import { cornerOf, CORNERS, guidePose, type View } from "./pose";
+import { render, RGB, type Scene } from "./scene";
 
 const W = 320;
 const H = 240;
+
+/** What reading the sides first would say of the colours. */
+const readRefs = ({ palette = RGB, light = [1, 1, 1] }: Partial<Scene>) =>
+  Object.fromEntries(
+    Object.entries(palette).map(([k, v]) => [
+      k,
+      toLab(
+        ...(v.map((c, i) => Math.min(255, c * light[i]! * 0.85)) as [
+          number,
+          number,
+          number,
+        ]),
+      ),
+    ]),
+  ) as Refs;
 
 /** Films hands making `moves` in front of a fake camera while a follower that expects `plan` watches. */
 function watch(
@@ -21,7 +37,7 @@ function watch(
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  const f = new Follower(start, plan, view, W, H);
+  const f = new Follower(start, plan, cornerOf(view), W, H, readRefs(look));
   const events: FollowEvent[] = [];
   const g = guidePose(W, H);
   let cube = start;
@@ -31,7 +47,7 @@ function watch(
     const img = render(
       {
         cube,
-        view,
+        corner: cornerOf(view),
         ...look,
         ...(turning && { turning }),
         // Hands are never still.
@@ -103,7 +119,7 @@ describe("Follower", () => {
   );
 
   it(
-    "should learn the colours of a worn cube and of a dim room",
+    "should work with a worn cube and in a dim room",
     { timeout: 60_000 },
     () => {
       const worn = {
@@ -120,10 +136,55 @@ describe("Follower", () => {
         { palette: worn },
         { light: [0.5, 0.5, 0.52] as const },
       ]) {
-        const { f, events } = watch(caseStart(c), moves, moves, "facing", look);
-        expect(f.tracker.locked).toBe(true);
+        const { events } = watch(caseStart(c), moves, moves, "facing", look);
         expect(events.at(-1)).toEqual({ type: "end" });
       }
+    },
+  );
+
+  it(
+    "should find the cube anywhere and from any corner, also from below",
+    { timeout: 60_000 },
+    () => {
+      const cube = run(SOLVED, "R U F' L2 D B");
+      let seed = 3;
+      const random = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      for (const corner of CORNERS)
+        for (const [x, y, size] of [
+          [75, 80, 20],
+          [235, 150, 30],
+          [160, 120, 42],
+        ] as const) {
+          const f = new Follower(cube, [], 0, W, H, readRefs({}));
+          for (let i = 0; i < 30 && !f.tracker.locked; i++)
+            f.read(
+              render(
+                {
+                  cube,
+                  corner,
+                  pose: {
+                    x,
+                    y,
+                    size,
+                    yaw: 0.6,
+                    pitch: 0.45,
+                    roll: corner > 3 ? Math.PI + 0.2 : -0.2,
+                  },
+                },
+                W,
+                H,
+                random,
+              ),
+            );
+          expect(f.tracker.locked, `corner ${corner} at ${x}`).toBe(true);
+          expect(f.tracker.corner).toBe(corner);
+          expect(
+            Math.hypot(f.tracker.pose.x - x, f.tracker.pose.y - y),
+          ).toBeLessThan(size * 0.4);
+        }
     },
   );
 });

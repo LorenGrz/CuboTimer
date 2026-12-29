@@ -11,7 +11,7 @@ import {
   type Letter,
   type Vec,
 } from "./cube";
-import type { View } from "./vision/pose";
+import { toCamera, type Corner } from "./vision/pose";
 
 const TURNS: Record<string, readonly [string, string, string]> = {
   // what turns, where a quarter goes, where a prime goes
@@ -51,22 +51,27 @@ export function explainMove(token: string): string {
 }
 
 /** The arc a move draws in the air round its layers, in cubies: where to push and which way. */
-export function arc(token: string, view: View = "mine", steps = 14): Vec[] {
+export function arc(token: string, corner: Corner = 0, steps = 14): Vec[] {
   const { axis, layers, quarters } = layerOf(token);
   const sum = layers.reduce((a, b) => a + b, 0);
   const level = Math.sign(sum) * 1.05;
   const sweep = quarters === 2 ? 2.4 : quarters === 3 ? -1.2 : 1.2;
-  // Round the corner between the three sides in view: up, front and right, or up, back and left.
-  const middle =
-    view === "mine" ? 0.25 : axis === 0 ? 0.75 : axis === 1 ? 1.25 : -0.25;
-  return Array.from({ length: steps + 1 }, (_, i): Vec => {
-    const a = middle * Math.PI + (i / steps - 0.5) * sweep;
+  const point = (a: number): Vec => {
     const [c, s] = [Math.cos(a) * 2, Math.sin(a) * 2];
     // Growing angles are clockwise seen from the positive end, as in `rotate`.
     if (axis === 0) return [level, s, c];
     if (axis === 1) return [c, level, s];
     return [s, c, level];
-  });
+  };
+  // Round the edge that points most to the camera.
+  const near = (a: number) =>
+    toCamera(point(a), corner).reduce((x, y) => x + y, 0);
+  const middle = [0.25, 0.75, 1.25, 1.75]
+    .map((q) => q * Math.PI)
+    .reduce((a, b) => (near(b) > near(a) ? b : a));
+  return Array.from({ length: steps + 1 }, (_, i) =>
+    point(middle + (i / steps - 0.5) * sweep),
+  );
 }
 
 const GROUP_NAME: Record<string, string> = {

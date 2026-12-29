@@ -1,5 +1,6 @@
 import {
   at,
+  letterAt,
   LETTERS,
   NORMAL,
   SOLVED,
@@ -40,6 +41,12 @@ export const CELLS = Object.fromEntries(
     return [f, cells];
   }),
 ) as Record<Letter, number[]>;
+
+/** The colours of each side of a cube. */
+export const facesOf = (cube: Cube): Faces =>
+  Object.fromEntries(
+    LETTERS.map((f) => [f, CELLS[f].map((i) => letterAt(cube, i))]),
+  ) as Faces;
 
 const quarter = (cells: readonly Letter[]): Letter[] =>
   [6, 3, 0, 7, 4, 1, 8, 5, 2].map((i) => cells[i]!);
@@ -145,8 +152,9 @@ function oddCycles(to: Map<Piece, Piece>): boolean {
 }
 
 /**
- * Reads the cube even if some sides were shown turned: tries every way of turning them and keeps the
- * only one that makes a real cube. The problem reported is the one of the sides as they came.
+ * Reads the cube however each side was held: tries every way of turning them and keeps the real cube with
+ * the fewest sides turned. A mixed cube has only one; a nearly solved one may have several, so it is worth
+ * asking. The problem reported is the one of the sides as they came.
  */
 export function readAnyTurn(faces: Faces): Read {
   const straight = readCube(faces);
@@ -158,17 +166,20 @@ export function readAnyTurn(faces: Faces): Read {
       return [f, a];
     }),
   ) as Record<Letter, Letter[][]>;
-  let found: Read | null = null;
-  // Fewest sides turned first; two different answers with the same count would be a guess, so neither is given.
+  let found: Read = straight;
+  let fewest = Infinity;
   for (let k = 1; k < 4 ** 6; k++) {
+    const by = LETTERS.map((_, i) => (k >> (2 * i)) & 3);
+    const n = by.filter(Boolean).length;
+    if (n >= fewest) continue;
     const pick = {} as Faces;
     LETTERS.forEach((f, i) => {
-      pick[f] = turns[f][(k >> (2 * i)) & 3]!;
+      pick[f] = turns[f][by[i]!]!;
     });
     const r = readCube(pick);
     if (!r.cube) continue;
-    if (found?.cube && found.cube.join() !== r.cube.join()) return straight;
     found = r;
+    fewest = n;
   }
-  return found ?? straight;
+  return found;
 }

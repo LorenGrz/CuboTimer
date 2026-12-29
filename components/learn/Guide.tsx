@@ -93,7 +93,7 @@ function Read({
 }: Props & { lesson: Lesson; onBack: () => void }) {
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const { learn, onLearn } = props;
+  const { learn } = props;
   const again = () => {
     setResult(null);
     setSteps(exercise(lesson.exercise!));
@@ -118,8 +118,7 @@ function Read({
           start={SOLVED}
           steps={steps}
           view={learn.view}
-          camera={learn.camera}
-          onCamera={(camera) => onLearn({ camera })}
+          refs={learn.refs ?? undefined}
           canReplan={lesson.exercise === "solve"}
           onEnd={setResult}
         >

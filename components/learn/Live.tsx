@@ -1,17 +1,19 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { COLOR, type Cube, type Letter } from "@/lib/learn/cube";
+import type { Cube } from "@/lib/learn/cube";
 import { drawArrow, polygons } from "@/lib/learn/draw";
 import { arc } from "@/lib/learn/explain";
 import {
   openCamera,
+  SLOW_MS,
+  SLOW_TEXT,
   watch,
   WORK,
   type CameraError,
 } from "@/lib/learn/vision/camera";
 import type { Refs } from "@/lib/learn/vision/color";
 import { Follower, type FollowEvent } from "@/lib/learn/vision/follow";
-import { guidePose, type View } from "@/lib/learn/vision/pose";
+import { cornerOf, type View } from "@/lib/learn/vision/pose";
 
 const CAMERA_ERROR: Record<CameraError, string> = {
   denied:
@@ -56,7 +58,7 @@ export function Live({
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const follower = useRef<Follower>(undefined);
-  const [state, setState] = useState<"off" | "search" | "on">("off");
+  const [state, setState] = useState<"off" | "slow" | "search" | "on">("off");
 
   const paint = useEffectEvent((quality: number) => {
     const c = overlay.current;
@@ -71,12 +73,9 @@ export function Live({
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     g.scale(k, k);
-    const { locked, pose } = f.tracker;
-    const css = getComputedStyle(c);
-    const color = (l: Letter) => css.getPropertyValue(COLOR[l].slice(4, -1));
-    const at = locked ? pose : guidePose(WORK.width, WORK.height);
-    const pulse = 0.4 + 0.2 * Math.sin(performance.now() / 350);
-    for (const p of polygons(f.now, at, view)) {
+    const { locked, pose, corner } = f.tracker;
+    if (!locked) return;
+    for (const p of polygons(f.now, pose, corner)) {
       if (!p.color) continue;
       g.beginPath();
       p.pts.forEach((q, i) => {
@@ -84,19 +83,11 @@ export function Live({
         else g.moveTo(q.x, q.y);
       });
       g.closePath();
-      if (locked) {
-        g.strokeStyle = `rgba(255,255,255,${0.25 + 0.6 * quality})`;
-        g.lineWidth = 1;
-        g.stroke();
-      } else {
-        // The ghost to line the cube up with.
-        g.globalAlpha = pulse;
-        g.fillStyle = color(p.color);
-        g.fill();
-        g.globalAlpha = 1;
-      }
+      g.strokeStyle = `rgba(255,255,255,${0.25 + 0.6 * quality})`;
+      g.lineWidth = 1;
+      g.stroke();
     }
-    if (locked && next) drawArrow(g, arc(next, view), pose, view, "#fff");
+    if (next) drawArrow(g, arc(next, corner), pose, corner, "#fff");
   });
 
   const hear = useEffectEvent((events: FollowEvent[]) => onEvents(events));
@@ -107,12 +98,15 @@ export function Live({
     follower.current = new Follower(
       track.start,
       track.plan,
-      view,
+      cornerOf(view),
       WORK.width,
       WORK.height,
       refs,
     );
     follower.current.jump(track.done);
+    // In development, the console can look at what the camera reads.
+    if (process.env.NODE_ENV !== "production")
+      Object.assign(window, { cubo: { follower: follower.current } });
   });
 
   // The camera, on while this is on screen.
@@ -121,7 +115,9 @@ export function Live({
     let stream: MediaStream | null = null;
     let gone = false;
     begin();
+    const slow = setTimeout(() => setState("slow"), SLOW_MS);
     openCamera(view === "facing" ? "user" : "environment")
+      .finally(() => clearTimeout(slow))
       .then(async (s) => {
         const v = video.current;
         if (gone || !v) {
@@ -146,6 +142,7 @@ export function Live({
       .catch(fail);
     return () => {
       gone = true;
+      clearTimeout(slow);
       stop?.();
       stream?.getTracks().forEach((t) => t.stop());
     };
@@ -180,9 +177,11 @@ export function Live({
       >
         {state === "off"
           ? "Abriendo la cámara…"
-          : state === "search"
-            ? "Poné el cubo sobre el dibujo, con los mismos colores, hasta que lo enganche."
-            : ""}
+          : state === "slow"
+            ? SLOW_TEXT
+            : state === "search"
+              ? "Mostrame una esquina del cubo, que se vean tres caras."
+              : ""}
       </p>
       {state === "on" && (
         <span

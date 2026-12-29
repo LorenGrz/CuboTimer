@@ -6,7 +6,13 @@ import {
   type Letter,
   type Vec,
 } from "./cube";
-import { matrix, project, type Pose, type View } from "./vision/pose";
+import {
+  matrix,
+  project,
+  toCamera,
+  type Corner,
+  type Pose,
+} from "./vision/pose";
 
 export type Turning = { move: string; t: number };
 export type Point = { x: number; y: number };
@@ -37,15 +43,11 @@ const CORNERS = [
   [-1, 1],
 ] as const;
 
-/** From the other side of the cube, its front is the camera's back. */
-export const seenFrom = (v: Vec, view: View): Vec =>
-  view === "facing" ? [-v[0], v[1], -v[2]] : v;
-
 /** The visible stickers of a cube as polygons, far to near, with a layer part of the way round if it is turning. */
 export function polygons(
   cube: Cube,
   pose: Pose,
-  view: View = "mine",
+  corner: Corner = 0,
   turning?: Turning,
   sticker = 0.43,
 ): Poly[] {
@@ -57,7 +59,7 @@ export function polygons(
   STICKERS.forEach((s, index) => {
     const moving = layer?.layers.includes(s.p[layer.axis]);
     const place = (v: Vec) =>
-      seenFrom(moving && layer ? spin(v, layer.axis, angle) : v, view);
+      toCamera(moving && layer ? spin(v, layer.axis, angle) : v, corner);
     const normal = place(s.n);
     const near = (v: Vec) => m[6] * v[0] + m[7] * v[1] + m[8] * v[2];
     if (near(normal) <= 0.01) return;
@@ -90,12 +92,12 @@ export function drawArrow(
   g: CanvasRenderingContext2D,
   points: readonly Vec[],
   pose: Pose,
-  view: View,
+  corner: Corner,
   color: string,
 ) {
   const m = matrix(pose);
   const pts = points.map((p) => {
-    const [x, y, z] = seenFrom(p, view);
+    const [x, y, z] = toCamera(p, corner);
     return project(pose, m, x, y, z);
   });
   const w = pose.size * 0.2;

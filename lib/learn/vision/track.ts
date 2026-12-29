@@ -10,16 +10,19 @@ import {
   type Refs,
 } from "./color";
 import {
+  CORNERS,
   facing,
   guidePose,
   limit,
   matrix,
+  OUTSIDE,
   POINTS,
   project,
   seenIndex,
   SIDE,
   type Pose,
-  type View,
+  TRIES,
+  type Corner,
 } from "./pose";
 
 /** What a cube would show the camera: the colour (index in LETTERS) of each of the 27 seen stickers. */
@@ -34,50 +37,72 @@ export type Reading = {
 };
 
 const N = 27;
+/** Places finished with care when looking for the cube. */
+const KEEP = 10;
+/** Pixels per tile of the small copy it is looked for in. */
+const TILE = 4;
+const TILES_X = 80;
+const TILES_Y = 60;
+const tile = (x: number, y: number): number => {
+  const a = Math.floor(x / TILE);
+  const b = Math.floor(y / TILE);
+  return a < 0 || b < 0 || a >= TILES_X || b >= TILES_Y
+    ? -1
+    : (b * TILES_X + a) * 6;
+};
 // A sticker has to match better than this to help a pose, so a pose off the cube scores below zero.
 const BASE = -1.6;
+// Just outside the cube a colour this close to the sticker beside it counts against the pose.
+const RIM = -2;
 
 /**
  * Finds the cube in each frame given what it may look like. It does not look for edges: it moves a 3D
  * cube over the picture until the colours under its stickers fit one of the guesses, starting from
- * where it was a moment ago. That is what makes the hidden side count: a turn of the back changes the
+ * where it was a moment ago, or from everywhere if it has not found it. That is what makes the hidden side count: a turn of the back changes the
  * back row of the top and of the side, and only one guess explains those stickers.
  */
 export class Tracker {
   pose: Pose;
-  /** True once it has the cube; until then it searches round the guide. */
+  /** True once it has the cube; until then it looks all over the picture. */
   locked = false;
   readonly table: ColorTable;
-  private readonly seen: number[];
+  /** The corner of the cube in view; it is found with the cube, and kept so a turn of the whole cube can be told. */
+  corner: Corner;
   private readonly cell = new Float32Array(N * 6);
   private readonly weight = new Float32Array(N);
+  private readonly rim = new Float32Array(OUTSIDE.length * 6);
+  private readonly spots = new Int32Array(N);
+  private readonly raw = new Float32Array(TILES_X * TILES_Y * 6);
+  private readonly tiles = new Float32Array(TILES_X * TILES_Y * 6);
+  private turn = 0;
   private lost = 0;
-  private missed = 0;
+  /** Whether it was ever found. */
+  private met = false;
   /** The last pose that surely had the cube: where to look again when a turn drags the pose along. */
   private good: Pose;
   private seed = 1;
 
   constructor(
-    readonly view: View,
+    corner: Corner,
     private readonly width: number,
     private readonly height: number,
     refs: Refs = DEFAULT_REFS,
   ) {
-    this.seen = seenIndex(view);
+    this.corner = corner;
     this.table = new ColorTable(refs);
     this.pose = guidePose(width, height);
     this.good = this.pose;
   }
 
-  look(cube: Cube): Look {
-    return Uint8Array.from(this.seen, (i) =>
+  look(cube: Cube, corner = this.corner): Look {
+    return Uint8Array.from(seenIndex(corner), (i) =>
       LETTERS.indexOf(letterAt(cube, i)),
     );
   }
 
   /** Reads a frame. `guesses` are the cubes it may be now; the pose is fitted to whichever fits best. */
   read(img: Frame, guesses: readonly Cube[]): Reading {
-    const looks = guesses.map((c) => this.look(c));
+    let looks = guesses.map((c) => this.look(c));
     let best = 0;
     let quality = 0;
     const measure = () => {
@@ -86,18 +111,9 @@ export class Tracker {
       quality = this.quality(looks[best]!);
     };
     if (this.locked) this.refine(img, looks, 90, 1);
-    else this.acquire(img, looks, guidePose(this.width, this.height), 9, 1);
+    else if (this.search(img, guesses))
+      looks = guesses.map((c) => this.look(c));
     measure();
-    // Not found with the colours it knows: this cube or this light may be different. Learn them from the
-    // picture, trusting that the cube is about where the guide asks and in one of the guessed states.
-    if (!this.locked && quality < 0.62 && ++this.missed % 4 === 0) {
-      const old = this.table.refs;
-      if (this.calibrate(img, looks)) {
-        this.acquire(img, looks, this.pose, 5, 0.4);
-        measure();
-        if (quality < 0.62) this.table.learn(old);
-      }
-    }
     if (this.locked && quality < 0.75) {
       // A turn can pull the pose with it: look again round the last sure one and keep the better fit.
       const mine = { pose: this.pose, score: this.score(looks[best]!) };
@@ -108,11 +124,15 @@ export class Tracker {
         measure();
       }
     }
-    if (quality > 0.62 && (this.locked || this.sure(looks[best]!))) {
+    if (
+      quality > (this.locked ? 0.62 : 0.74) &&
+      (this.locked || this.sure(looks[best]!))
+    ) {
       this.locked = true;
+      this.met = true;
       this.lost = 0;
       if (quality > 0.8) this.good = this.pose;
-    } else if (this.locked && ++this.lost > 25) this.locked = false;
+    } else if (this.locked && ++this.lost > 10) this.locked = false;
     const scores = looks.map((l) => this.score(l));
     return { pose: this.pose, quality, scores };
   }
@@ -153,109 +173,6 @@ export class Tracker {
     if (!close) this.table.learn(refs);
   }
 
-  /**
-   * Finds the pose where stickers that should share a colour do, and the six colours differ, whatever
-   * they are; then takes those colours as the reference. False if nothing in the picture is like that.
-   */
-  private calibrate(img: Frame, looks: readonly Look[]): boolean {
-    const g = guidePose(this.width, this.height);
-    let best: { score: number; pose: Pose; means: (Lab | null)[] } | null =
-      null;
-    const look = looks[0]!;
-    const consider = (pose: Pose) => {
-      const found = this.contrast(img, pose, look);
-      if (found && (!best || found.score > best.score))
-        best = { ...found, pose };
-    };
-    const near = (p: Pose, k: number): Pose =>
-      limit(
-        {
-          x: p.x + this.gauss() * g.size * 0.6 * k,
-          y: p.y + this.gauss() * g.size * 0.6 * k,
-          size: p.size * (1 + this.gauss() * 0.14 * k),
-          yaw: p.yaw + this.gauss() * 0.2 * k,
-          pitch: p.pitch + this.gauss() * 0.18 * k,
-          roll: p.roll + this.gauss() * 0.12 * k,
-        },
-        this.height,
-      );
-    for (let k = 0; k < 250; k++) consider(k ? near(g, 1) : g);
-    for (let k = 0; k < 250; k++)
-      consider(
-        near((best as { pose: Pose } | null)?.pose ?? g, 0.35 * (1 - k / 300)),
-      );
-    const top = best as {
-      score: number;
-      pose: Pose;
-      means: (Lab | null)[];
-    } | null;
-    if (!top || top.score < 1.6) return false;
-    // A colour that is not in view moves as the others did, on average.
-    const seen = LETTERS.flatMap((l, i) => {
-      const m = top.means[i];
-      return m ? [[0, 1, 2].map((k) => m[k]! - this.table.refs[l][k]!)] : [];
-    });
-    const shift = [0, 1, 2].map(
-      (k) => seen.reduce((s, v) => s + v[k]!, 0) / seen.length,
-    );
-    this.table.learn(
-      Object.fromEntries(
-        LETTERS.map((l, i) => [
-          l,
-          top.means[i] ??
-            this.table.refs[l].map((v, k) => v + (k ? 0.5 : 1) * shift[k]!),
-        ]),
-      ) as unknown as Refs,
-    );
-    this.pose = top.pose;
-    return true;
-  }
-
-  /** How far apart the colours are compared with how much each one varies, at a pose. */
-  private contrast(
-    img: Frame,
-    pose: Pose,
-    look: Look,
-  ): { score: number; means: (Lab | null)[] } | null {
-    const m = matrix(pose);
-    const w = facing(m);
-    const groups: Lab[][] = LETTERS.map(() => []);
-    for (let i = 0; i < N; i++) {
-      if (w[SIDE[i]!]! < 0.3) continue;
-      for (const [x, y, z] of POINTS[i]!) {
-        const q = project(pose, m, x, y, z);
-        const lab = labAt(img, q.x, q.y);
-        if (!lab) return null;
-        groups[look[i]!]!.push(lab);
-      }
-    }
-    // Medians, so a finger over a few stickers does not count.
-    const means = groups.map((l): Lab | null =>
-      l.length < 5
-        ? null
-        : ([0, 1, 2].map(
-            (k) => l.map((v) => v[k]!).sort((a, b) => a - b)[l.length >> 1]!,
-          ) as unknown as Lab),
-    );
-    const known = means.filter((v): v is Lab => v !== null);
-    if (known.length < 3) return null;
-    let inside = 0;
-    let n = 0;
-    groups.forEach((l, c) => {
-      const mean = means[c];
-      if (!mean) return;
-      for (const v of l) inside += Math.min(30, Math.sqrt(distance2(v, mean)));
-      n += l.length;
-    });
-    let apart = Infinity;
-    known.forEach((a, i) => {
-      known.slice(i + 1).forEach((b) => {
-        apart = Math.min(apart, Math.sqrt(distance2(a, b)));
-      });
-    });
-    return { score: Math.min(40, apart) / (6 + inside / n), means };
-  }
-
   /** The average look of each seen sticker at a pose. */
   private sample(img: Frame, p: Pose) {
     const m = matrix(p);
@@ -275,10 +192,20 @@ export class Tracker {
             (at < 0 ? MISS : scores[at + c]!) / pts.length;
       }
     }
+    OUTSIDE.forEach(({ at: [x, y, z] }, k) => {
+      const q = project(p, m, x, y, z);
+      const at = this.table.at(img, q.x, q.y);
+      for (let c = 0; c < 6; c++)
+        this.rim[k * 6 + c] = at < 0 ? MISS : scores[at + c]!;
+    });
   }
 
   private score(look: Look): number {
     let s = 0;
+    OUTSIDE.forEach(({ of }, k) => {
+      const same = this.rim[k * 6 + look[of]!]! - RIM;
+      if (same > 0) s -= this.weight[of]! * same * 0.7;
+    });
     for (let i = 0; i < N; i++)
       s += this.weight[i]! * (this.cell[i * 6 + look[i]!]! - BASE);
     return s;
@@ -350,6 +277,7 @@ export class Tracker {
           roll: cur.roll + this.gauss() * 0.05 * s,
         },
         this.height,
+        this.corner,
       );
       this.sample(img, next);
       const v = this.best(looks);
@@ -360,6 +288,142 @@ export class Tracker {
     }
     this.pose = cur;
     return top;
+  }
+
+  /**
+   * Looks for the cube all over the picture, at every size and from every corner; then the best few places
+   * are finished with care. One lean per frame, so it keeps up with the camera: a few frames see it all.
+   * True if it settled somewhere.
+   */
+  private search(img: Frame, guesses: readonly Cube[]): boolean {
+    // Once seen, the next moves too, since the hands went on. They come first: a turn of the whole cube that
+    // is in the plan looks just like the cube seen from another corner, and then it is the move.
+    const wanted = [
+      ...(this.met ? guesses.slice(0, 5) : []).map((cube) => ({
+        cube,
+        corner: this.corner,
+      })),
+      ...CORNERS.filter((c) => !this.met || c !== this.corner).map(
+        (corner) => ({ cube: guesses[0]!, corner }),
+      ),
+    ];
+    const roll = [0, 0.3, -0.3][this.turn++ % 3]!;
+    const { height, width } = this;
+    this.pool(img);
+    const looks = wanted.map((w) => this.look(w.cube, w.corner));
+    const top: { score: number; pose: Pose; k: number }[] = [];
+    const [cos, sin] = [Math.cos(roll), Math.sin(roll)];
+    const spots = this.spots;
+    for (const share of [0.07, 0.088, 0.11, 0.138, 0.172, 0.215]) {
+      const size = height * share;
+      const step = size * 0.8;
+      for (const t of TRIES)
+        for (const down of [false, true]) {
+          const list = wanted.flatMap((w, k) =>
+            w.corner > 3 === down ? [k] : [],
+          );
+          if (!list.length) continue;
+          const s = down ? -size : size;
+          const lean = (p: { x: number; y: number }): [number, number] => [
+            s * (cos * p.x + sin * p.y),
+            s * (cos * p.y - sin * p.x),
+          ];
+          const at = t.at.map(lean);
+          const rim = t.rim.map(lean);
+          for (let y = size * 1.8; y < height - size * 1.8; y += step)
+            for (let x = size * 1.8; x < width - size * 1.8; x += step) {
+              for (let i = 0; i < N; i++)
+                spots[i] = tile(x + at[i]![0], y + at[i]![1]);
+              for (const k of list) {
+                const look = looks[k]!;
+                let v = 0;
+                for (let i = 0; i < N; i++) {
+                  const q = spots[i]!;
+                  v +=
+                    t.weight[i]! *
+                    ((q < 0 ? MISS : this.tiles[q + look[i]!]!) - BASE);
+                }
+                if (v < 0) continue;
+                OUTSIDE.forEach(({ of }, i) => {
+                  const q = tile(x + rim[i]![0], y + rim[i]![1]);
+                  const same = (q < 0 ? MISS : this.raw[q + look[of]!]!) - RIM;
+                  if (same > 0) v -= t.weight[of]! * same * 0.9;
+                });
+                if (top.length === KEEP && v <= top.at(-1)!.score) continue;
+                // One per place: neighbours of a good one say the same.
+                const twin = top.findIndex(
+                  (o) =>
+                    o.k === k && Math.hypot(o.pose.x - x, o.pose.y - y) < size,
+                );
+                if (twin !== -1) {
+                  if (top[twin]!.score >= v) continue;
+                  top.splice(twin, 1);
+                }
+                top.push({
+                  score: v,
+                  k,
+                  pose: {
+                    x,
+                    y,
+                    size,
+                    yaw: t.yaw,
+                    pitch: t.pitch,
+                    roll: (down ? Math.PI : 0) + roll,
+                  },
+                });
+                top.sort((a, b) => b.score - a.score);
+                top.length = Math.min(top.length, KEEP);
+              }
+            }
+        }
+    }
+    let best: { score: number; pose: Pose; k: number } | null = null;
+    const before = { corner: this.corner, pose: this.pose };
+    for (const { pose, k } of top) {
+      this.corner = wanted[k]!.corner;
+      this.pose = pose;
+      const score = this.refine(img, [looks[k]!], 60, 1.6);
+      if (!best || score > best.score) best = { score, pose: this.pose, k };
+    }
+    if (!best) {
+      this.corner = before.corner;
+      this.pose = before.pose;
+      return false;
+    }
+    this.corner = wanted[best.k]!.corner;
+    this.pose = best.pose;
+    this.refine(img, [looks[best.k]!], 90, 0.9);
+    return true;
+  }
+
+  /** A small copy of the picture where each tile has the best score of the ones round it, so a place that is a little off still counts. */
+  private pool(img: Frame) {
+    const { raw } = this;
+    const { scores } = this.table;
+    for (let y = 0; y < TILES_Y; y++)
+      for (let x = 0; x < TILES_X; x++) {
+        const at = this.table.at(img, x * TILE + 2, y * TILE + 2);
+        const q = (y * TILES_X + x) * 6;
+        for (let c = 0; c < 6; c++)
+          raw[q + c] = at < 0 ? MISS : scores[at + c]!;
+      }
+    for (let y = 0; y < TILES_Y; y++)
+      for (let x = 0; x < TILES_X; x++)
+        for (let c = 0; c < 6; c++) {
+          let m = MISS;
+          for (
+            let b = Math.max(0, y - 1);
+            b <= Math.min(TILES_Y - 1, y + 1);
+            b++
+          )
+            for (
+              let a = Math.max(0, x - 1);
+              a <= Math.min(TILES_X - 1, x + 1);
+              a++
+            )
+              m = Math.max(m, raw[(b * TILES_X + a) * 6 + c]!);
+          this.tiles[(y * TILES_X + x) * 6 + c] = m;
+        }
   }
 
   /** Searches round a pose: several starts, then a finer search from the best. */
@@ -384,6 +448,7 @@ export class Tracker {
             roll: g.roll + this.gauss() * 0.15 * reach,
           },
           this.height,
+          this.corner,
         );
       else this.pose = g;
       const v = this.refine(img, looks, 40, 1.6 * reach);

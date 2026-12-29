@@ -1,13 +1,14 @@
 import type { Cube, Letter, Vec } from "../cube";
 import { polygons, type Point, type Turning } from "../draw";
 import type { Frame } from "./color";
-import type { Pose, View } from "./pose";
+import type { Corner, Pose } from "./pose";
 
 /** A fake camera for the tests: draws a cube held in two hands, with noise, warm or cold light and a turn half done. */
 export type Scene = {
   cube: Cube;
   pose: Pose;
-  view: View;
+  /** The corner in view. */
+  corner: Corner;
   /** A layer on its way: the move and how much of it is done, 0 to 1. */
   turning?: Turning;
   /** Multiplies red, green and blue. */
@@ -20,7 +21,7 @@ export type Scene = {
   stickerless?: boolean;
 };
 
-const RGB: Record<Letter, Vec> = {
+export const RGB: Record<Letter, Vec> = {
   U: [228, 210, 40],
   D: [225, 228, 230],
   F: [25, 75, 190],
@@ -50,7 +51,7 @@ export function render(
   const polys = polygons(
     s.cube,
     s.pose,
-    s.view,
+    s.corner,
     s.turning,
     s.stickerless ? 0.485 : 0.42,
   );

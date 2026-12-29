@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { caseStart, setup, type Case } from "@/lib/learn/cases";
-import { SOLVED, tokens } from "@/lib/learn/cube";
+import { isSolved, SOLVED, tokens } from "@/lib/learn/cube";
 import { caseName, recognize } from "@/lib/learn/explain";
 import {
   allCases,
@@ -14,6 +14,7 @@ import {
 import type { Step } from "@/lib/learn/solve";
 import { Button, Segmented } from "@/components/ui";
 import { Run, seconds, type Result } from "./Run";
+import { Scanner } from "./Scanner";
 
 type Deck = "today" | "weak" | "oll" | "pll" | "f2l";
 
@@ -73,6 +74,7 @@ export function Practice({
     only ? [only] : deal("today", learn),
   );
   const [now, setNow] = useState<Turn | null>(() => turnOf(queue[0]));
+  const [mixed, setMixed] = useState(false);
   const [result, setResult] = useState<(Result & { grade: Grade }) | null>(
     null,
   );
@@ -108,6 +110,16 @@ export function Practice({
     { g: "good", text: "Me salió" },
   ];
 
+  if (!learn.refs)
+    return (
+      <Scanner
+        view={learn.view}
+        onCube={(cube, refs) => {
+          setMixed(!isSolved(cube));
+          onLearn({ refs });
+        }}
+      />
+    );
   return (
     <div className="flex flex-col gap-6">
       <Segmented
@@ -125,7 +137,16 @@ export function Practice({
           { value: "pll", label: "PLL" },
         ]}
       />
-      {now ? (
+      {mixed ? (
+        <section className="flex flex-col items-start gap-4 py-10">
+          <h2 className="font-display text-3xl">Ya conozco tu cubo</h2>
+          <p className="text-apagado">
+            Está mezclado, y para practicar un caso se arranca resuelto.
+            Resolvelo y volvé, o hacelo en la pestaña Resolver.
+          </p>
+          <Button onClick={() => setMixed(false)}>Ya está resuelto</Button>
+        </section>
+      ) : now ? (
         <>
           <p className="text-sm text-apagado">
             {queue.length === 1 ? "Último caso" : `Quedan ${queue.length}`}
@@ -134,8 +155,7 @@ export function Practice({
             start={SOLVED}
             steps={now.steps}
             view={learn.view}
-            camera={learn.camera}
-            onCamera={(camera) => onLearn({ camera })}
+            refs={learn.refs}
             hide={learn.cards[now.c.id] !== undefined}
             onEnd={(r, peeked) =>
               setResult({

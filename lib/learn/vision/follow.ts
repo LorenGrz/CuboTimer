@@ -1,13 +1,12 @@
-import { amount, invertMove, isSolved, turn, type Cube } from "../cube";
+import { amount, invertMove, turn, type Cube } from "../cube";
 import type { Refs, Frame } from "./color";
-import type { View } from "./pose";
+import type { Corner } from "./pose";
 import { Tracker, type Reading } from "./track";
 
 const FACES = ["U", "D", "R", "L", "F", "B"];
 const SUFFIX = ["", "'", "2"];
 const TURNS = FACES.flatMap((f) => SUFFIX.map((s) => f + s));
-// Slices, and turning the whole cube to look at another side.
-const OTHERS = ["M", "E", "S", "y"].flatMap((f) => SUFFIX.map((s) => f + s));
+const SLICES = ["M", "E", "S"].flatMap((f) => SUFFIX.map((s) => f + s));
 
 /** One thing the cube may have become since the last sure reading. */
 type Guess = {
@@ -69,12 +68,12 @@ export class Follower {
   constructor(
     start: Cube,
     private plan: readonly string[],
-    view: View,
+    corner: Corner,
     width: number,
     height: number,
     refs?: Refs,
   ) {
-    this.tracker = new Tracker(view, width, height, refs);
+    this.tracker = new Tracker(corner, width, height, refs);
     this.cube = start;
     this.setPlan(start, plan);
   }
@@ -125,7 +124,7 @@ export class Follower {
     }
     const next = this.plan[this.i];
     const known = new Set(list.map((g) => g.cube.join()));
-    for (const m of [...TURNS, ...OTHERS]) {
+    for (const m of [...TURNS, ...SLICES]) {
       const cube = turn(this.cube, m);
       if (known.has(cube.join())) continue;
       // Half of U2 is no mistake.
@@ -259,40 +258,3 @@ const sameLook = (t: Tracker, a: Cube, b: Cube): boolean => {
   const y = t.look(b);
   return x.every((v, i) => v === y[i]);
 };
-
-/** Reads whatever is turned, with no plan. */
-export class Listener {
-  readonly tracker: Tracker;
-  moves: string[] = [];
-  private inner: Follower;
-
-  constructor(
-    public cube: Cube,
-    view: View,
-    width: number,
-    height: number,
-    refs?: Refs,
-  ) {
-    this.inner = new Follower(cube, [], view, width, height, refs);
-    this.tracker = this.inner.tracker;
-  }
-
-  read(img: Frame): { reading: Reading; move: string | null } {
-    const { reading, events } = this.inner.read(img);
-    const e = events[0];
-    if (e?.type !== "wrong") return { reading, move: null };
-    this.cube = turn(this.cube, e.move);
-    const last = this.moves.at(-1);
-    if (last?.[0] === e.move[0]) {
-      const both = join(last!, e.move);
-      this.moves = this.moves.slice(0, -1);
-      if ((amount(last!) + amount(e.move)) % 4) this.moves.push(both);
-    } else this.moves = [...this.moves, e.move];
-    this.inner.setPlan(this.cube, []);
-    return { reading, move: e.move };
-  }
-
-  get solved(): boolean {
-    return isSolved(this.cube);
-  }
-}

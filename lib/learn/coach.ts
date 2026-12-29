@@ -81,8 +81,7 @@ export function hear(c: Coach, e: FollowEvent, now: number): Coach {
         return {
           ...freeCoach(run(c.start, [e.move])),
           since: c.since ?? now,
-          // Turning the whole cube is no move.
-          turns: c.turns + (e.move.startsWith("y") ? 0 : 1),
+          turns: c.turns + 1,
         };
       return {
         ...c,
