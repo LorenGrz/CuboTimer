@@ -20,6 +20,7 @@ import {
 } from "../facelets";
 import { DEFAULT_REFS, usual2, type Frame, type Refs } from "./color";
 import { findSide, type Found } from "./find";
+import { fromLastLayer } from "../lastlayer";
 import { Follower, type FollowEvent } from "./follow";
 import { depthOf, outlineFrom, outlineOf, type Outline } from "./outline";
 import type { Point } from "../draw";
@@ -29,7 +30,9 @@ import { nameAll, nearest, Sides, Steady, type Side } from "./scan";
 export type EyeEvent =
   | FollowEvent
   /** It read the cube again, or for the first time: it is this one now. */
-  | { type: "cube"; cube: Cube; refs: Refs };
+  | { type: "cube"; cube: Cube; refs: Refs }
+  /** What is seen is another cube, and not enough of it to say which. */
+  | { type: "lost" };
 
 /** A side just read, for the drawing: its name, its nine colours as seen and where they were. */
 export type Fresh = { side: Letter; colors: Letter[]; found: Found };
@@ -54,7 +57,11 @@ export type Known = {
   whole: boolean;
 };
 
-type Proof = { letters: Letter[]; side: Side };
+type Proof = { letters: Letter[]; side: Side; frame: number };
+/** A side seen lately: its stickers, and whether its two lower rows are done. */
+export type Lately = { side: Letter; letters: Letter[]; pairs: boolean };
+/** Frames a side counts together with others: the time to show three of them. */
+const FRESH = 400;
 
 const TURNS = ["U", "D", "R", "L", "F", "B"].flatMap((f) =>
   ["", "'", "2"].map((s) => f + s),
@@ -210,6 +217,10 @@ export function plausible(
     : null;
 }
 
+/** Whether the two lower rows of a side, held some way, are of its own colour. */
+const twoRows = (letters: readonly Letter[], side: Letter): boolean =>
+  WAYS.some((way) => way.slice(3).every((i) => letters[i] === side));
+
 /** Stickers that may differ in a side that is right: a finger, a glare. */
 const SLIP = 1;
 
@@ -224,6 +235,8 @@ export class Eye {
   refs: Refs = DEFAULT_REFS;
   private sides = new Sides();
   private steady = new Steady();
+  /** The sides seen while the cube is not known, newest last. */
+  private recent = new Map<Letter, Proof>();
   /** What was seen since the cube was last sure, newest last. */
   private proof = new Map<Letter, Proof>();
   /** The last sure cube. */
@@ -289,6 +302,7 @@ export class Eye {
   forget() {
     this.follower = null;
     this.sides = new Sides();
+    this.recent.clear();
     this.shown.clear();
     this.settle();
   }
@@ -318,19 +332,7 @@ export class Eye {
         whole: false,
       };
     }
-    const faces: Known["faces"] = facesOf(now);
-    if (!this.doubt) return { faces, missing: [], problem: null, whole: true };
-    for (const [l, { letters }] of this.proof) {
-      const spot = LETTERS.find((f) => letterAt(now, CENTER[f]) === l)!;
-      const { way } = compare(now, l, letters);
-      faces[spot] = way.map((i) => letters[i]!);
-    }
-    return {
-      faces,
-      missing: LETTERS.filter((f) => !this.proof.has(letterAt(now, CENTER[f]))),
-      problem: null,
-      whole: true,
-    };
+    return { faces: facesOf(now), missing: [], problem: null, whole: true };
   }
 
   read(img: Frame): Seen {
@@ -356,7 +358,7 @@ export class Eye {
     const before = this.last;
     if (this.frame - this.sureAt > RECENT) this.sureOf = null;
     const found = plausible(
-      findSide(img, this.frame % 8 ? this.last : null),
+      findSide(img, this.frame % 4 ? this.last : null),
       this.sureOf,
     );
     this.last = found;
@@ -376,7 +378,7 @@ export class Eye {
       ) < Math.hypot(found.right.x, found.right.y);
     if (found && again && found.seen > 7 && !out.outline)
       out.outline = {
-        ...outlineFrom(found, this.depth!),
+        ...outlineFrom(found),
         ...this.held(found, this.depth!),
       };
     return found;
@@ -419,7 +421,12 @@ export class Eye {
     const found = was && this.frame % 4 ? null : this.look(img, out);
     const { reading, events } = f.read(
       img,
-      found ? middleOf(found) : this.frame % 6 ? null : undefined,
+      // Looking for it takes long: every other frame, or now and then all over if no side is seen.
+      found && this.frame % 2
+        ? middleOf(found)
+        : this.frame % 6
+          ? null
+          : undefined,
     );
     out.events.push(...events);
     const { locked, pose, corner } = f.tracker;
@@ -442,7 +449,11 @@ export class Eye {
       this.steady.count < (sure ? 2 : found.vivid > 2 ? 3 : 10)
     )
       return;
-    this.check(out, { letters: side.map((l) => nearest(l, this.refs)), side });
+    this.check(out, {
+      letters: side.map((l) => nearest(l, this.refs)),
+      side,
+      frame: this.frame,
+    });
   }
 
   /** The first reading: six sides, in any order. */
@@ -450,6 +461,7 @@ export class Eye {
     const found = this.look(img, out);
     const fresh = this.sides.push(found);
     if (fresh === null || !found) return;
+    if (this.fromTop(out, found)) return;
     const { list } = this.sides;
     const { place, faces } = this.sides.read();
     // The one in view is the last of the list.
@@ -466,6 +478,44 @@ export class Eye {
     this.problem = read.problem;
     if (read.cube) this.adopt(out, read.cube, all.refs);
     else this.sides.drop();
+  }
+
+  /** With the cross and the pairs done, the yellow side and two more say it all: no need to see the six. */
+  private fromTop(out: Seen, found: Found): boolean {
+    const side = found.cells.map((c) => c.color);
+    const letters = side.map((l) => nearest(l));
+    this.recent.delete(letters[4]!);
+    this.recent.set(letters[4]!, { letters, side, frame: this.frame });
+    const cube = this.topOf(this.recent);
+    if (!cube) return false;
+    this.adopt(
+      out,
+      cube,
+      nameAll([...this.recent.values()].map((p) => p.side)).refs,
+    );
+    this.settle();
+    return true;
+  }
+
+  private topOf(seen: ReadonlyMap<Letter, Proof>): Cube | null {
+    return fromLastLayer(
+      new Map(
+        [...seen]
+          .filter(([, p]) => this.frame - p.frame < FRESH)
+          .map(([l, p]) => [l, p.letters]),
+      ),
+    );
+  }
+
+  /** The sides seen lately while the cube is not known, and whether each has its pairs done. */
+  get lately(): Lately[] {
+    return [...this.recent]
+      .filter(([, p]) => this.frame - p.frame < FRESH)
+      .map(([side, { letters }]) => ({
+        side,
+        letters,
+        pairs: side === "U" || side === "D" || twoRows(letters, side),
+      }));
   }
 
   private adopt(out: Seen, cube: Cube, refs = this.refs) {
@@ -494,7 +544,10 @@ export class Eye {
     const { off } = compare(f.now, centre, letters);
     const before = this.proof.get(centre);
     // Read again every frame it is in view; only what changes matters.
-    if (before && letters.every((l, i) => l === before.letters[i])) return;
+    if (before && letters.every((l, i) => l === before.letters[i])) {
+      before.frame = this.frame;
+      if (this.steady.count !== 20) return;
+    }
     if (off <= SLIP && !this.doubt) {
       // One sticker off is a finger, or a turn that happens to change little: it is one if it lasts and fits.
       if (off && this.steady.count > 7) {
@@ -503,7 +556,11 @@ export class Eye {
       }
       return;
     }
-    if (off > SLIP && (folded(f.now, letters) || this.steady.count < 6)) return;
+    if (
+      off > SLIP &&
+      (folded(f.now, letters) || this.steady.count < 6 || this.steady.anew < 2)
+    )
+      return;
     this.proof.delete(centre);
     this.proof.set(centre, proof);
     if (off <= SLIP) {
@@ -534,15 +591,10 @@ export class Eye {
     }
 
     // One side alone can tell a turn, if all of it fits; for more it takes two.
-    let near =
+    const near =
       all.length > 1
-        ? reach(this.base ?? f.now, all, 4)
+        ? reach(this.base ?? f.now, all, 2)
         : reach(this.base ?? f.now, all, 1, 0);
-    // Turned again since some of it was seen: only the newest counts, from where it was thought to be.
-    // With three sides that do not fit it is no turn or two: it has to be seen whole.
-    if (!near.length && all.length === 2)
-      near = reach(f.now, all.slice(-1), 2, 0);
-    if (near.length > 1 && this.proof.size < 6) return;
     const hit = near.length === 1 ? near[0] : undefined;
     if (hit?.path.length === 1 && this.base === f.now) {
       this.accept(out, hit.path[0]!);
@@ -557,18 +609,21 @@ export class Eye {
       if (this.proof.size > 2) this.settle();
       return;
     }
-    if (this.proof.size < 6) return;
-    // Seen whole again.
-    const { faces, refs } = nameAll(
-      [...this.proof.values()].map((p) => p.side),
-    );
-    const { cube } = readAnyTurn(faces as Faces);
-    if (!cube) {
-      // A mix of before and after a turn: the oldest is the one to see again.
-      this.proof.delete(this.proof.keys().next().value!);
+    // The pairs done out of sight, or a case after another.
+    const top = this.topOf(this.proof);
+    if (top) {
+      this.adopt(out, top);
+      this.settle();
       return;
     }
-    this.adopt(out, cube, refs);
-    this.settle();
+    // Two sides that nothing explains, or one looked at for long: it is another cube by now.
+    const against = [...this.proof].filter(
+      ([l, p]) => compare(f.now, l, p.letters).off > 2,
+    );
+    if (against.length < 2 && (off < 3 || this.steady.count < 20)) return;
+    const seen = new Map(against);
+    this.forget();
+    this.recent = seen;
+    out.events.push({ type: "lost" });
   }
 }

@@ -3,6 +3,7 @@ import {
   at,
   centerAt,
   COLOR_NAME,
+  hasF2L,
   isOriented,
   isSolved,
   LETTERS,
@@ -344,6 +345,63 @@ export function solveCfop(start: Cube): Step[] {
     });
   }
   return steps;
+}
+
+/** The case the last layer has, to be done from the way it is drawn. */
+export type TopCase = {
+  /** The cube held so that its top looks like the drawing. */
+  start: Cube;
+  step: Step;
+};
+
+const ROUND: readonly (readonly string[])[] = [[], ["y"], ["y2"], ["y'"]];
+
+/**
+ * Every way to hold the cube from which the case of its last layer is the one of a drawing: the shortest
+ * algorithm, and more than one hold if the case looks the same from several. There is no turn before the
+ * algorithm: the top is put as drawn first. Empty if the pairs are not done or there is nothing left.
+ */
+export function topCases(cube: Cube): TopCase[] {
+  if (!hasF2L(cube) || isSolved(cube)) return [];
+  const set = isOriented(cube) ? "pll" : "oll";
+  const done = set === "oll" ? isOriented : squared;
+  if (set === "pll" && squared(cube)) {
+    const moves = [...AUF.find((u) => isSolved(run(cube, u)))!];
+    return [
+      {
+        start: cube,
+        step: {
+          phase: "pll",
+          title: "Alinear la capa de arriba",
+          why: ["Solo falta girar la capa de arriba."],
+          moves,
+          start: cube,
+        },
+      },
+    ];
+  }
+  const all = LAST_LAYER.filter((c) => c.set === set).flatMap((c) =>
+    ROUND.flatMap((y) => {
+      const start = run(cube, y);
+      const end = run(start, tokens(c.alg));
+      if (!done(end)) return [];
+      const last = set === "pll" ? AUF.find((u) => isSolved(run(end, u)))! : [];
+      const step: Step = {
+        phase: set,
+        title: caseName(c),
+        why: [recognize(c, start)],
+        moves: [...tokens(c.alg), ...last],
+        start,
+        case: c,
+      };
+      return [{ start, step }];
+    }),
+  );
+  const best = all.reduce<TopCase | null>(
+    (a, b) => (a && a.step.moves.length <= b.step.moves.length ? a : b),
+    null,
+  );
+  return all.filter((t) => t.step.case === best?.step.case);
 }
 
 function crossNotes(start: Cube, moves: readonly string[]): string[] {

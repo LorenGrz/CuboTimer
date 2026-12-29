@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { run, SOLVED, turn, type Cube } from "../cube";
+import { caseStart, LAST_LAYER } from "../cases";
+import { run, SOLVED, turn, upright, type Cube } from "../cube";
 import { Eye, type EyeEvent } from "./eye";
 import type { Corner } from "./pose";
 import { render } from "./scene";
@@ -77,12 +78,27 @@ describe("Eye", { timeout: 60_000 }, () => {
       show(cube, side, 12);
       expect(same(eye.follower?.now, cube), m).toBe(true);
     }
-    // The hands cover several turns; then a few sides go by.
-    cube = run(cube, "R U R'");
+    // The hands cover several turns: it says it does not know until it is seen again.
+    cube = run(cube, "R U R' F2 D");
     show(null, "F", 10);
-    for (const side of "FRUB") show(cube, side, 14);
+    for (const side of "FR") show(cube, side, 14);
+    expect(eye.follower).toBeNull();
+    expect(heard.at(-1)?.type).toBe("lost");
+    for (const side of "BLUDFR") show(cube, side, 14);
     expect(same(eye.follower?.now, cube)).toBe(true);
     expect(show(null, "F", 10)).toBe(false);
+  });
+
+  it("should know the case from the yellow side and two more once the pairs are done", () => {
+    const { eye, show, heard } = watcher();
+    const cube = upright(caseStart(LAST_LAYER[30]!));
+    for (const side of "BRU") show(cube, side, 14);
+    expect(same(eye.follower?.now, cube)).toBe(true);
+    // Mixed after that: it does not go on saying the same.
+    const other = run(cube, "R2 F L' D2 B U");
+    for (const side of "FR") show(other, side, 14);
+    expect(eye.follower).toBeNull();
+    expect(heard.at(-1)?.type).toBe("lost");
   });
 
   it("should know a cube that was changed completely once it is seen all round", () => {

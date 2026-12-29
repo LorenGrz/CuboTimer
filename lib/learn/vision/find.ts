@@ -16,6 +16,8 @@ export type Found = {
   vivid: number;
   /** Sure to be a cube even with no colours: the gaps between its pieces were seen. */
   gaps: boolean;
+  /** Found by following the last one, not by looking for it: a wrong one could go on for ever that way. */
+  followed: boolean;
 };
 
 type Blob = { x: number; y: number; area: number; side: number };
@@ -51,7 +53,8 @@ export function findSide(img: Frame, before?: Found | null): Found | null {
       look,
       0.14,
     );
-    if (g.score > STAY && !straddles(img, grad, g)) return describe(img, g);
+    if (g.score > STAY && !straddles(img, grad, g))
+      return { ...describe(img, g), followed: true };
   }
   const top: Judged[] = [];
   const tried = new Set<string>();
@@ -373,37 +376,50 @@ function judge(img: Frame, grad: Uint8Array, g: Grid): Judged {
         inner += 1 - edge(k - 1, n - 0.5, false);
       }
     }
-  // Without colours side by side it may as well be a shirt or a wall. What only a cube has are the dark gaps
-  // where the rounded corners of four pieces meet.
+  const base = flat + (5 * round) / 12 - 0.8 * inner;
+  if (base < 7.5) return none;
+  // What only a cube has are the dark gaps where the rounded corners of four pieces meet.
+  const light = (p: number) => data[p]! + data[p + 1]! + data[p + 2]!;
   let gaps = 0;
-  if (pairs < 3) {
-    const light = (p: number) => data[p]! + data[p + 1]! + data[p + 2]!;
-    for (const a of [-0.5, 0.5])
-      for (const b of [-0.5, 0.5]) {
-        const p = at(a, b);
-        if (p < 0) continue;
-        let dark = Infinity;
-        for (let y = -2; y <= 2; y++)
-          for (let x = -2; x <= 2; x++)
-            dark = Math.min(dark, light((p + y * width + x) * 4) || 0);
-        const n = (a > 0 ? 1 : 0) + (b > 0 ? 3 : 0);
-        const round = [n, n + 1, n + 3, n + 4].map((k) => light(mids[k]!));
-        if (Math.min(...round) - dark > 70) gaps++;
-      }
-    if (gaps < 3 || Math.max(lu, lv) > 1.35 * Math.min(lu, lv)) return none;
+  for (const a of [-0.5, 0.5])
+    for (const b of [-0.5, 0.5]) {
+      const p = at(a, b);
+      if (p < 0) continue;
+      let dark = Infinity;
+      for (let y = -2; y <= 2; y++)
+        for (let x = -2; x <= 2; x++)
+          dark = Math.min(dark, light((p + y * width + x) * 4) || 0);
+      const n = (a > 0 ? 1 : 0) + (b > 0 ? 3 : 0);
+      const round = [n, n + 1, n + 3, n + 4].map((k) => light(mids[k]!));
+      const least = Math.min(...round);
+      if (dark < least - 70 || dark < 0.62 * least) gaps++;
+    }
+  // Without colours side by side it may as well be a shirt or a wall.
+  if (pairs < 3 && (gaps < 3 || Math.max(lu, lv) > 1.35 * Math.min(lu, lv)))
+    return none;
+  // A cell has a strong colour or is white. Skin is neither: one may be a finger, more is a hand.
+  let odd = 0;
+  let pale = 0;
+  for (const m of mids) {
+    const [r, g, b] = [data[m]!, data[m + 1]!, data[m + 2]!];
+    if (vivid(r, g, b)) continue;
+    if (Math.min(r, g, b) < 0.66 * Math.max(r, g, b)) odd++;
+    else pale++;
   }
+  // White next to colours, and no gaps: more likely what is behind the cube.
+  if (odd > 2 || (pale > 2 && pale < 9 && gaps < 2)) return none;
   return {
     ...g,
     flat,
     gaps: gaps > 2,
     score:
-      flat +
-      (5 * round) / 12 -
-      0.8 * inner +
+      base +
       5 * Math.min(0.25, Math.min(lu, lv) / height) -
       // All of one colour: a finished side, or just as well a shirt. It has to be perfect.
       (pairs ? 0 : 0.3) -
-      1.3 * open,
+      1.3 * open -
+      0.9 * odd +
+      0.4 * gaps,
   };
 }
 
@@ -841,5 +857,6 @@ function describe(img: Frame, f: Judged): Found {
     seen: Math.round(f.flat),
     vivid: strong,
     gaps: f.gaps ?? false,
+    followed: false,
   };
 }

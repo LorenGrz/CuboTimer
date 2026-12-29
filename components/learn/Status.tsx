@@ -34,7 +34,6 @@ export function Status({ view }: { view: View }) {
       <div className="flex flex-wrap items-center gap-6">
         <Flat
           faces={faces}
-          dim={known.whole ? known.missing : []}
           className={`w-full shrink ${cube ? "max-w-60" : "max-w-md"}`}
           onPaint={
             paint
@@ -52,20 +51,6 @@ export function Status({ view }: { view: View }) {
         />
         {cube && phase === "f2l" && <Pairs cube={cube} />}
       </div>
-      {known.whole && known.missing.length > 0 && (
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          Algo cambió y no lo vi entero. Mostrame
-          {known.missing.map((f) => (
-            <span
-              key={f}
-              role="img"
-              aria-label={COLOR_NAME[f]}
-              style={{ background: COLOR[f] }}
-              className="size-5 rounded-md"
-            />
-          ))}
-        </p>
-      )}
       {paint ? (
         <div role="radiogroup" aria-label="Color" className="flex gap-2">
           {LETTERS.map((l) => (

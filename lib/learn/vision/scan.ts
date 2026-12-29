@@ -27,6 +27,8 @@ const quarter = <T>(s: readonly T[]): T[] =>
 export class Steady {
   /** Frames in a row it has been the same. */
   count = 0;
+  /** How many of them it was found anew, not followed from the one before. */
+  anew = 0;
   private last: { side: Side; x: number; y: number } | null = null;
   private blank = 0;
 
@@ -38,6 +40,7 @@ export class Steady {
       if (++this.blank > 4) {
         this.last = null;
         this.count = 0;
+        this.anew = 0;
       }
       return null;
     }
@@ -50,6 +53,7 @@ export class Steady {
       Math.hypot(x - this.last.x, y - this.last.y) < 0.4 * step &&
       side.every((l, i) => alike(l, this.last!.side[i]!));
     this.count = same ? this.count + 1 : 1;
+    this.anew = (same ? this.anew : 0) + (found.followed ? 0 : 1);
     this.last = { side, x, y };
     return side;
   }
@@ -103,7 +107,7 @@ export class Sides {
     if (found.seen < 8) return null;
     const need = STEADY + (9 - found.seen) * DOUBT;
     this.progress = this.steady.progress(need);
-    if (this.steady.count < need) return null;
+    if (this.steady.count < need || this.steady.anew < 2) return null;
 
     // A side is known by its nine colours, held whichever way.
     let best = { index: -1, side, hits: -1 };

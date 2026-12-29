@@ -1,4 +1,4 @@
-import type { Cube, Letter, Vec } from "../cube";
+import { STICKERS, type Cube, type Letter, type Vec } from "../cube";
 import { polygons, type Point, type Turning } from "../draw";
 import type { Frame } from "./color";
 import type { Corner, Pose } from "./pose";
@@ -70,6 +70,37 @@ export function render(
       );
     else if (!s.stickerless) fill(data, width, height, p.pts, [18, 18, 20]);
   }
+  // The rounded corners of the pieces leave a dark gap where four of them meet.
+  if (s.stickerless)
+    for (const p of polys) {
+      if (
+        !p.color ||
+        STICKERS[p.index]!.p.some((v, k) => !STICKERS[p.index]!.n[k] && v)
+      )
+        continue;
+      const [a, b, c] = [p.pts[0]!, p.pts[1]!, p.pts[2]!];
+      const r = Math.hypot(b.x - a.x, b.y - a.y) * 0.13;
+      for (const q of p.pts) {
+        // Out from the middle of the centre piece to its corner.
+        const mid = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
+        const at = {
+          x: q.x + (q.x - mid.x) * 0.03,
+          y: q.y + (q.y - mid.y) * 0.03,
+        };
+        fill(
+          data,
+          width,
+          height,
+          [
+            { x: at.x - r, y: at.y },
+            { x: at.x, y: at.y - r },
+            { x: at.x + r, y: at.y },
+            { x: at.x, y: at.y + r },
+          ],
+          [30, 20, 22],
+        );
+      }
+    }
   if (s.hands !== false) hands(data, width, height, s.pose);
   const light = s.light ?? [1, 1, 1];
   const noise = s.noise ?? 8;

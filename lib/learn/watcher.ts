@@ -8,6 +8,7 @@ import {
   type EyeEvent,
   type Fresh,
   type Known,
+  type Lately,
   type Seen,
 } from "./vision/eye";
 import { WORK } from "./vision/camera";
@@ -34,6 +35,8 @@ export type Live = {
   /** The phase the solve is in. An algorithm undoes some of what is done on its way: that is not going back. */
   phase: PhaseName | null;
   refs: Refs | null;
+  /** The sides seen lately while the cube is not known. */
+  lately: Lately[];
   /** The last side read, for its flight to the drawing. */
   fresh: (Fresh & { id: number }) | null;
 };
@@ -64,6 +67,7 @@ export class Watcher {
       cube: null,
       known: this.eye.known,
       phase: null,
+      lately: [],
       refs,
       fresh: null,
     };
@@ -142,7 +146,11 @@ export class Watcher {
     if (events.length)
       if (this.guide) this.guide.onEvents(events);
       else this.loose();
-    this.tell(fresh, events.some((e) => e.type === "cube") && !this.live.cube);
+    this.tell(
+      fresh,
+      events.some((e) => e.type === "lost") ||
+        (events.some((e) => e.type === "cube") && !this.live.cube),
+    );
     return seen;
   }
 
@@ -173,14 +181,23 @@ export class Watcher {
     const { eye } = this;
     const cube = eye.follower?.now ?? null;
     const { known } = eye;
-    const phase = cube && this.phaseOf(cube, anew);
-    const key = `${phase}|${cube?.join() ?? ""}|${known.missing.join("")}|${known.problem?.kind ?? ""}|${Object.values(known.faces).flat().join("")}`;
+    const lately = cube ? [] : eye.lately;
+    // Out of sight half way through an algorithm it is still in that phase, unless it is seen mixed.
+    const mixed = lately.filter((l) => !l.pairs).length > 2;
+    const { phase: old } = this.live;
+    const phase = cube
+      ? this.phaseOf(cube, anew)
+      : mixed || old === "done"
+        ? null
+        : old;
+    const key = `${lately.map((l) => l.letters.join("")).join("")}|${phase}|${cube?.join() ?? ""}|${known.missing.join("")}|${known.problem?.kind ?? ""}|${Object.values(known.faces).flat().join("")}`;
     if (key === this.key && !fresh) return;
     this.key = key;
     this.live = {
       cube: same(cube, this.live.cube) ? this.live.cube : cube,
       known,
       phase,
+      lately,
       refs: this.refs,
       fresh: fresh ? { ...fresh, id: ++this.n } : this.live.fresh,
     };

@@ -58,11 +58,19 @@ const LIGHT = 0.35;
 export const distance2 = (a: Lab, b: Lab): number =>
   (LIGHT * (a[0] - b[0])) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 
-/** How far a colour is from a sticker of a cube not known yet, whichever its blue is. */
+/** Each colour as it comes: bright, and pale or dim as in a cube without stickers in a room with little light. */
+const FAMILY: Record<Letter, readonly Lab[]> = {
+  U: [DEFAULT_REFS.U, toLab(145, 121, 36), toLab(150, 150, 30)],
+  D: [DEFAULT_REFS.D, toLab(116, 112, 117), toLab(150, 145, 130)],
+  F: BLUES,
+  B: [DEFAULT_REFS.B, toLab(61, 98, 72), toLab(90, 150, 95)],
+  R: [DEFAULT_REFS.R, toLab(97, 32, 46)],
+  L: [DEFAULT_REFS.L, toLab(134, 70, 49), toLab(170, 95, 60)],
+};
+
+/** How far a colour is from a sticker of a cube not known yet, whichever its shade is. */
 export const usual2 = (lab: Lab, l: Letter): number =>
-  l === "F"
-    ? Math.min(...BLUES.map((b) => distance2(lab, b)))
-    : distance2(lab, DEFAULT_REFS[l]);
+  Math.min(...FAMILY[l].map((ref) => distance2(lab, ref)));
 
 /** 5 bits per channel: 32768 colours, enough for stickers and cheap to look up. */
 const SIZE = 1 << 15;

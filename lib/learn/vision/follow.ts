@@ -14,7 +14,7 @@ import { Tracker, type Hint, type Reading } from "./track";
 const FACES = ["U", "D", "R", "L", "F", "B"];
 const SUFFIX = ["", "'", "2"];
 const TURNS = FACES.flatMap((f) => SUFFIX.map((s) => f + s));
-const SLICES = SUFFIX.map((s) => `M${s}`);
+const SLICES = ["M", "S"].flatMap((f) => SUFFIX.map((s) => f + s));
 
 /** One thing the cube may have become since the last sure reading. */
 type Guess = {

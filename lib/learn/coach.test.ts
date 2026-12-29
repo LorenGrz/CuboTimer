@@ -4,13 +4,25 @@ import {
   cubeOf,
   finished,
   hear,
+  hearTop,
   newCoach,
   place,
   replan,
+  topCoach,
+  type Coach,
 } from "./coach";
 import { DEFAULT_REFS } from "./vision/color";
 import { caseStart, LAST_LAYER } from "./cases";
-import { hasF2L, isSolved, run, SOLVED, tokens } from "./cube";
+import {
+  hasF2L,
+  isSolved,
+  run,
+  SOLVED,
+  tokens,
+  turn,
+  upright,
+  type Cube,
+} from "./cube";
 import { solveCfop } from "./solve";
 
 const MIX = "D2 F R2 U' B L2 F' U2 R D' L U B2";
@@ -60,5 +72,71 @@ describe("coach", () => {
       expect(step?.phase).toBe(k.set);
       expect(isSolved(run(caseStart(k), tokens(k.alg)))).toBe(true);
     }
+  });
+});
+
+describe("topCoach", () => {
+  const follow = (c: Coach, moves: readonly string[], hold: Cube) => {
+    // As the camera tells it: the moves of the plan as such, any other by its name in the way it is held.
+    let next: Coach | null = c;
+    let cube = hold;
+    for (const m of moves) {
+      cube = turn(cube, m);
+      if (!next) return null;
+      const now: Coach = next;
+      const want = now.wrong.length ? undefined : now.plan[now.done];
+      const right =
+        want !== undefined &&
+        upright(turn(cubeOf(now), want)).join() === upright(cube).join();
+      const move = "URFDLBMS"
+        .split("")
+        .flatMap((f) => [f, `${f}'`, `${f}2`])
+        .find(
+          (x) => upright(turn(cubeOf(now), x)).join() === upright(cube).join(),
+        );
+      next = hearTop(
+        now,
+        [
+          right
+            ? { type: "move", move: want, done: now.done + 1 }
+            : { type: "wrong", move: move! },
+        ],
+        0,
+      );
+    }
+    return next;
+  };
+
+  it("should go from the drawing of each case to the end, with no turn before the algorithm", () => {
+    for (const k of LAST_LAYER)
+      for (const u of [[], ["U"], ["y"]]) {
+        const cube = upright(run(caseStart(k), u));
+        const c = topCoach(cube)!;
+        const [step] = c.steps;
+        expect(step!.phase).toBe(k.set);
+        expect(step!.moves.slice(0, tokens(step!.case!.alg).length)).toEqual(
+          tokens(step!.case!.alg),
+        );
+        const end = follow(c, c.plan, c.start);
+        // What comes next is the other case, or nothing if it is solved.
+        if (k.set === "oll" && !isSolved(cubeOf(end!)))
+          expect(end!.steps[0]!.phase).toBe("pll");
+        else expect(isSolved(cubeOf(end!))).toBe(true);
+      }
+  });
+
+  it("should take the same case started from another side where it looks the same", () => {
+    // The H of edges looks the same from the four sides.
+    const h = LAST_LAYER.find((k) => k.name === "H" && k.set === "pll")!;
+    const c = topCoach(upright(caseStart(h)))!;
+    const from = run(c.start, "y");
+    const end = follow(c, tokens(h.alg).slice(0, 4), from);
+    expect(end?.wrong).toEqual([]);
+    expect(end?.done).toBe(4);
+  });
+
+  it("should let go when the cube is another", () => {
+    const c = topCoach(upright(caseStart(LAST_LAYER[0]!)))!;
+    expect(hearTop(c, [{ type: "lost" }], 0)).toBeNull();
   });
 });

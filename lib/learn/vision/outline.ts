@@ -1,10 +1,10 @@
-import type { Cube, Vec } from "../cube";
+import { STICKERS, type Cube, type Vec } from "../cube";
 import { axesOf, polygons, type Axes, type Point } from "../draw";
 import type { Frame } from "./color";
 import { vivid, type Found } from "./find";
 import { matrix, toCamera, type Corner, type Pose } from "./pose";
 
-/** What to draw over the cube in the picture: its edge all round and its stickers in view. */
+/** What to draw over the cube in the picture: the side that faces the camera and its stickers. */
 export type Outline = {
   edge: Point[];
   cells: Point[][];
@@ -33,14 +33,19 @@ export function hull(points: readonly Point[]): Point[] {
   return [...half(list), ...half(list.toReversed())];
 }
 
-/** The outline of a cube whose pose is known. */
+/** The outline of the side that faces the camera most, of a cube whose pose is known. */
 export function outlineOf(cube: Cube, pose: Pose, corner: Corner): Outline {
+  const towards = seenFrom(pose, corner);
+  const facing = (i: number) =>
+    STICKERS[i]!.n.reduce((s, v, k) => s + v * towards[k]!, 0);
   const all = polygons(cube, pose, corner);
+  const most = Math.max(...all.map((p) => facing(p.index)));
+  const front = all.filter((p) => facing(p.index) > most - 1e-6);
   return {
-    edge: hull(all.flatMap((p) => (p.color ? [] : p.pts))),
-    cells: all.flatMap((p) => (p.color ? [p.pts] : [])),
+    edge: hull(front.flatMap((p) => (p.color ? [] : p.pts))),
+    cells: front.flatMap((p) => (p.color ? [p.pts] : [])),
     axes: axesOf(pose, corner),
-    towards: seenFrom(pose, corner),
+    towards,
   };
 }
 
@@ -91,45 +96,19 @@ export function depthOf(
   return before ? add(before, [0.3, w], [-0.3, before]) : w;
 }
 
-/** The outline of a cube of which one side is seen. */
-export function outlineFrom(
-  { cells, right: u, down: v }: Found,
-  w: Point,
-): Outline {
-  const centre = cells[4]!.at;
-  const corner = (i: number, j: number, k: number) =>
-    add(centre, [i, u], [j, v], [k, w]);
-  const front = [
-    corner(-1.5, -1.5, 0),
-    corner(1.5, -1.5, 0),
-    corner(1.5, 1.5, 0),
-    corner(-1.5, 1.5, 0),
-  ];
-  const square = (at: Point, a: Point, b: Point) =>
+/** The outline of a side seen in the picture. */
+export function outlineFrom({ cells, right: u, down: v }: Found): Outline {
+  const square = (at: Point, h: number) =>
     (
       [
-        [-0.43, -0.43],
-        [0.43, -0.43],
-        [0.43, 0.43],
-        [-0.43, 0.43],
+        [-h, -h],
+        [h, -h],
+        [h, h],
+        [-h, h],
       ] as const
-    ).map(([i, j]) => add(at, [i, a], [j, b]));
-  const out: Outline = {
-    edge: hull([...front, ...front.map((p) => add(p, [3, w]))]),
-    cells: cells.map(({ at }) => square(at, u, v)),
+    ).map(([i, j]) => add(at, [i, u], [j, v]));
+  return {
+    edge: square(cells[4]!.at, 1.5),
+    cells: cells.map(({ at }) => square(at, 0.43)),
   };
-  // The two sides that go back from this one.
-  for (const [n, t] of [
-    [u, v],
-    [v, u],
-  ] as const) {
-    const show = (w.x * n.x + w.y * n.y) / (n.x * n.x + n.y * n.y);
-    // Too thin to tell its stickers apart.
-    if (Math.abs(show) < 0.12) continue;
-    const k = show > 0 ? 1.5 : -1.5;
-    for (const d of [0.5, 1.5, 2.5])
-      for (const j of [-1, 0, 1])
-        out.cells.push(square(add(centre, [k, n], [j, t], [d, w]), t, w));
-  }
-  return out;
 }
