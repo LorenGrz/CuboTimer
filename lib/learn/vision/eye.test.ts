@@ -12,7 +12,7 @@ import {
   type Letter,
   type Vec,
 } from "../cube";
-import { hearNext, nextCoach, started, type Coach } from "../coach";
+import { FRONT, hearNext, nextCoach, type Coach } from "../coach";
 import { solveCross } from "../solve";
 import { Watcher } from "../watcher";
 import { render } from "./scene";
@@ -29,7 +29,7 @@ const ROOM: Record<Letter, Vec> = {
 
 /** A solver with green towards them, in front of a webcam that sees the other side, doing as the app says. */
 class Solver {
-  readonly watcher = new Watcher("facing");
+  readonly watcher = new Watcher();
   coach: Coach | null = null;
   private seed = 1961;
   private t = 0;
@@ -73,17 +73,9 @@ class Solver {
 
   /** The same as the screen does with what the camera says. */
   private follow() {
-    const { cube, facing } = this.watcher.get();
+    const { cube } = this.watcher.get();
     if (!this.coach && cube && !isSolved(cube))
-      this.coach = nextCoach(cube, facing);
-    if (
-      cube &&
-      this.coach &&
-      facing &&
-      !started(this.coach) &&
-      facing !== centerAt(this.coach.start, "F")
-    )
-      this.coach = nextCoach(cube, facing, this.coach);
+      this.coach = nextCoach(cube, FRONT);
     const { coach } = this;
     if (!coach) return;
     this.watcher.follow({
@@ -92,7 +84,7 @@ class Solver {
       plan: coach.plan,
       done: coach.done,
       onEvents: (events) => {
-        const next = this.coach && hearNext(this.coach, events, 0, facing);
+        const next = this.coach && hearNext(this.coach, events, 0);
         this.coach =
           next &&
           next.done < next.plan.length &&
@@ -117,8 +109,14 @@ class Solver {
     this.show(40);
   }
 
-  /** Moves told as the solver sees them, who is across from the camera. */
+  /** Moves told as the solver sees them, who is across from the camera and holds the cube with green in front. */
   do(moves: readonly string[]) {
+    const front = this.coach && centerAt(this.coach.start, "F");
+    if (front && front !== centerAt(this.cube, "B")) {
+      while (front !== centerAt(this.cube, "B"))
+        this.cube = turn(this.cube, "y");
+      this.show(15);
+    }
     const across: Record<string, string> = { F: "B", B: "F", R: "L", L: "R" };
     for (const m of moves) {
       const f = m[0]!;
@@ -153,8 +151,6 @@ describe("Eye", { timeout: 180_000 }, () => {
     s.round();
     expect(s.known).toBe(true);
     expect(s.watcher.get().phase).toBe("f2l");
-    // The side towards the solver is the one the camera does not see.
-    expect(centerAt(s.coach!.start, "F")).toBe(centerAt(s.cube, "B"));
     for (let k = 0; k < 14 && s.coach; k++) {
       s.do(s.coach.plan.slice(s.coach.done));
       s.show(25);

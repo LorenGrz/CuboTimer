@@ -1,10 +1,17 @@
 import { facesOf } from "./facelets";
 import { PHASES, phasesOf, type PhaseName } from "./coach";
-import { isOriented, LETTERS, upright, type Cube, type Letter } from "./cube";
+import {
+  hasCross,
+  isOriented,
+  isSolved,
+  LETTERS,
+  upright,
+  type Cube,
+  type Letter,
+} from "./cube";
 import { WORK } from "./vision/camera";
-import type { Frame } from "./vision/color";
+import { reflect, type Frame } from "./vision/color";
 import { Eye, type EyeEvent, type Fresh, type Seen } from "./vision/eye";
-import type { View } from "./vision/pose";
 
 /** Moves somebody wants done: the camera says how they go. */
 export type Guide = {
@@ -16,12 +23,14 @@ export type Guide = {
   onEvents: (events: EyeEvent[]) => void;
 };
 
-/** The cube unfolded with yellow up and blue in front; null where it is not known. */
+/** The cube unfolded with yellow up; null where it is not known. */
 export type Net = Record<Letter, readonly (Letter | null)[]>;
 
 /** What the app knows of the cube right now, wherever in the app. */
 export type Live = {
   cube: Cube | null;
+  /** The last one known, not solved yet: what to go on showing while it is read again. */
+  before: Cube | null;
   /** Whether all of it was seen or worked out, not only the case it has. */
   whole: boolean;
   net: Net;
@@ -31,8 +40,14 @@ export type Live = {
   phase: PhaseName | null;
   /** While the cube is not known, the last layers it can be, one for each case. */
   options: readonly Cube[];
-  /** The side the solver has in front right now, if it can be told. */
-  facing: Letter | null;
+  /** With the cross done and the cube not known yet, how much of it was read, in tenths. */
+  part: number;
+  /** How long the last solve took, in ms, from its first turn. */
+  time: number | null;
+  /** Whether it was seen solved, and not only worked out from the moves. */
+  solved: boolean;
+  /** Whether the camera gives its picture already mirrored. */
+  reflected: boolean;
 };
 
 const EMPTY = Object.fromEntries(
@@ -52,27 +67,37 @@ const CALM = 10;
  * whoever wants some moves done sets a guide. With no guide it just looks at the cube.
  */
 export class Watcher {
-  private eye: Eye;
+  private readonly eye = new Eye(WORK.width, WORK.height);
+  /** The camera gives its picture mirrored: it is read the other way round. */
+  private reflected = false;
   private readonly heard = new Set<() => void>();
   private guide: Guide | null = null;
   private key = "";
   private flights = 0;
   private live: Live = {
     cube: null,
+    before: null,
     whole: false,
     net: EMPTY,
     fresh: null,
     phase: null,
     options: [],
-    facing: null,
+    part: 0,
+    time: null,
+    solved: false,
+    reflected: false,
   };
   private coming = { key: "", options: [] as readonly Cube[], frames: 0 };
+  /**
+   * When the solve started. With the mixed cube known (`read`) that is its first turn; if the cube was only seen
+   * with the cross done, when it was first seen mixed.
+   */
+  private clock: { at: number; read: string | null } | null = null;
+  private time: number | null = null;
+  /** When it seemed to be solved. */
+  private ended: number | null = null;
   /** Since when the cube is in an earlier phase than the one reached. */
   private behind: number | null = null;
-
-  constructor(view: View) {
-    this.eye = new Eye(view, WORK.width, WORK.height);
-  }
 
   subscribe = (f: () => void) => {
     this.heard.add(f);
@@ -101,6 +126,7 @@ export class Watcher {
     this.eye.forget();
     this.eye.begin(cube, [], 0);
     this.eye.loose();
+    this.eye.vouch(isSolved(cube));
     this.guide?.onEvents([{ type: "cube", cube }]);
     this.tell(true);
   }
@@ -108,11 +134,17 @@ export class Watcher {
   /** Starts from nothing. */
   forget() {
     this.eye.forget();
+    this.live = { ...this.live, before: null };
+    this.key = "";
     this.tell(true);
   }
 
   read(img: Frame): Seen {
-    const seen = this.eye.read(img);
+    const seen = this.eye.read(this.reflected ? reflect(img) : img);
+    if (this.eye.reflected) {
+      this.reflected = !this.reflected;
+      this.eye.reflected = false;
+    }
     const { events } = seen;
     if (events.length) this.guide?.onEvents(events);
     this.tell(
@@ -147,6 +179,31 @@ export class Watcher {
     return ++this.coming.frames > CALM ? options : this.live.options;
   }
 
+  private tick(cube: Cube | null) {
+    const at = performance.now();
+    if (!cube) {
+      if (!this.eye.sides.size || this.clock) return;
+      this.clock = { at, read: null };
+      this.time = null;
+      return;
+    }
+    if (isSolved(cube)) {
+      this.ended ??= at;
+      if (!this.eye.proven) return;
+      if (this.clock) this.time = this.ended - this.clock.at;
+      this.clock = null;
+      return;
+    }
+    this.ended = null;
+    const now = upright(cube).join();
+    const mixed = !this.live.cube && !hasCross(cube);
+    if (!this.clock || mixed) {
+      this.clock = { at, read: mixed ? now : null };
+      this.time = null;
+    } else if (this.clock.read !== null && this.clock.read !== now)
+      this.clock = { at, read: null };
+  }
+
   /** All that is known, as the cube unfolded. */
   private net(cube: Cube | null): Net {
     const { sides, whole } = this.eye;
@@ -170,7 +227,8 @@ export class Watcher {
     const cube = eye.now;
     const options = cube ? [] : this.calm(eye.belief?.options ?? []);
     const [first] = options;
-    const phase = cube
+    const solved = cube !== null && isSolved(cube) && eye.proven;
+    const reached = cube
       ? this.phaseOf(cube, anew)
       : first
         ? isOriented(first)
@@ -179,19 +237,27 @@ export class Watcher {
         : eye.crossed
           ? "f2l"
           : null;
-    const { facing, whole } = eye;
+    const phase = reached === "done" && !solved ? "pll" : reached;
+    const { whole } = eye;
+    this.tick(cube);
+    const { time } = this;
+    const part = cube ? 0 : Math.round(eye.part * 10);
     const net = this.net(cube);
-    const key = `${whole}|${Object.values(net).join("/")}|${phase}|${cube?.join() ?? ""}|${options.map((c) => c.join()).join("/")}|${facing}`;
+    const key = `${whole}|${Object.values(net).join("/")}|${phase}|${cube?.join() ?? ""}|${options.map((c) => c.join()).join("/")}|${time}|${part}|${solved}|${this.reflected}`;
     if (key === this.key && !fresh) return;
     this.key = key;
     this.live = {
+      before: !cube ? this.live.before : isSolved(cube) ? null : cube,
       cube: same(cube, this.live.cube) ? this.live.cube : cube,
       whole,
       net,
       fresh: fresh ? { ...fresh, id: ++this.flights } : this.live.fresh,
       phase,
       options,
-      facing,
+      part,
+      time,
+      solved,
+      reflected: this.reflected,
     };
     this.heard.forEach((f) => f());
   }

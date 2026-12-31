@@ -32,6 +32,10 @@ export async function openCamera(
   }
 }
 
+/** Whether it looks at whoever is in front of the screen: every webcam, and the selfie one of a phone. */
+export const looksBack = (stream: MediaStream): boolean =>
+  stream.getVideoTracks()[0]?.getSettings().facingMode !== "environment";
+
 /** How long a camera may take to answer before saying so: one held by another app can hang without an error. */
 export const SLOW_MS = 5000;
 export const SLOW_TEXT =

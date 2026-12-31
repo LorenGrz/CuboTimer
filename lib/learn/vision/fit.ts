@@ -68,7 +68,7 @@ const clamp = (v: number, lo: number, hi: number) =>
 const limit = (p: Pose, height: number): Pose => ({
   x: p.x,
   y: p.y,
-  size: clamp(p.size, height * 0.045, height * 0.32),
+  size: clamp(p.size, height * 0.06, height * 0.32),
   yaw: clamp(p.yaw, -0.1, 1.67),
   pitch: clamp(p.pitch, -0.1, 1.5),
   roll: clamp(p.roll, -0.85, 0.85),
@@ -131,6 +131,13 @@ const BESIDE = [
 ] as const;
 /** More dark dots than these are the pattern of something else. */
 const MOST_HOLES = 160;
+
+/** The same, or leaning to the other side. */
+const leaning = (pose: Pose, way: number): Pose => ({
+  ...pose,
+  yaw: way * pose.yaw,
+  pitch: way * pose.pitch,
+});
 
 /** The pose of a side in front, from its middle and the way from a sticker to the next one, right and up. */
 function slanted(at: Point, u: Point, v: Point): Pose {
@@ -529,16 +536,32 @@ export class Fitter {
     return { ...this.fit(pose, 0), score: best.value };
   }
 
+  /** The whole cube that fits best where a side was found: that one does not say which way it leans. */
+  around(side: Pose): Fit | null {
+    const all = [1, -1]
+      .flatMap((way) => this.track(leaning(side, way)) ?? [])
+      .filter(
+        ({ pose: { x, y } }) =>
+          Math.hypot(x - side.x, y - side.y) < 1.5 * side.size,
+      );
+    return all.reduce<Fit | null>(
+      (a, b) => (a && a.score >= b.score ? a : b),
+      null,
+    );
+  }
+
   /**
    * The sides next to the one in front that show a little, by the colour of their middle: up, right, down and left.
-   * A side alone does not say which way it leans, so both are tried.
+   * A side alone does not say which way it leans, so both are tried, and its place is only known to half a sticker:
+   * the whole cube that fits best there says it better.
    */
   beside(pose: Pose): (Letter | null)[] {
     const { width: W, height: H, slots, skin } = this;
     const S = shades();
     const found = [0, 1, 2, 3].map(() => ({ c: -1, v: 0.6 }));
+    pose = this.around(pose)?.pose ?? pose;
     for (const way of [1, -1]) {
-      const p = { ...pose, yaw: way * pose.yaw, pitch: way * pose.pitch };
+      const p = leaning(pose, way);
       const middle = project(pose, matrix(pose), 0, 0, 1.5);
       const moved = project(p, matrix(p), 0, 0, 1.5);
       p.x += middle.x - moved.x;
