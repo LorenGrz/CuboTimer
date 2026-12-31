@@ -39,7 +39,7 @@ export const looksBack = (stream: MediaStream): boolean =>
 /** How long a camera may take to answer before saying so: one held by another app can hang without an error. */
 export const SLOW_MS = 5000;
 export const SLOW_TEXT =
-  "La cámara no responde. Cerrá las otras pestañas o apps que la estén usando y recargá la página.";
+  "La cámara no responde. Cerrá las otras pestañas o apps que la estén usando y probá de nuevo. Si sigue igual, cerrá y abrí el navegador.";
 
 /** The part of the video used, always 4:3 and centred: x, y, width, height. */
 export function crop(w: number, h: number): [number, number, number, number] {
