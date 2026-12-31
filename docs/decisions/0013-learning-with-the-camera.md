@@ -30,7 +30,7 @@ tells every turn, the front and the back ones too, and shows the case and its al
   (`nextEdge`): about 8 moves on average against 5.6 of the best cross, but each move can be told what it is for.
   If the cross is done unseen, one turn of the whole cube is enough to read it.
 - Everything is told with green in front and the cube is never turned round: a pair of the back has its own version
-  of the algorithm of its case (`Case.places`), so about one pair in four has a turn of the back face. The first
+  of the algorithm of its case (`Case.places`), so about one pair in five has a turn of the back face. The first
   version turned the cube to bring each pair to the front, and it was what slowed the solve the most.
 - Hands hide the cube and one sticker, or a shirt, may look like a cube for a moment. The real one does not change
   its size or jump from a picture to the next (`Place`): on recorded solves that took the jumps from 34 to 4.
