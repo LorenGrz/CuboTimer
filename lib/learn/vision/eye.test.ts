@@ -180,6 +180,35 @@ describe("Eye", { timeout: 180_000 }, () => {
     expect(s.coach!.steps.at(-1)!.case).toBe(k);
   });
 
+  // The case of a last layer, by its place in the list, and a solver who is told to do it.
+  const oll = (id: string) => LAST_LAYER.find((c) => c.id === id)!;
+  const told = (cube: Cube) => {
+    const s = new Solver(cube);
+    s.watcher.assume(cube);
+    s.show(20);
+    expect(s.known).toBe(true);
+    return s;
+  };
+
+  it("should change to the case it sees when the last pair was finished in another way", () => {
+    const end = upright(caseStart(oll("o14")));
+    const s = told(run(end, "R U R'"));
+    expect(s.watcher.get().phase).toBe("f2l");
+    s.cube = run(end, oll("o27").alg);
+    s.show(40);
+    expect(s.known).toBe(true);
+    expect(s.watcher.get().phase).toBe("oll");
+  });
+
+  it("should change to the case it sees when it took another one for started", () => {
+    const s = told(upright(caseStart(oll("o48"))));
+    s.do(s.coach!.plan.slice(0, 4));
+    expect(s.coach!.done).toBeGreaterThan(1);
+    s.cube = upright(caseStart(oll("o33")));
+    s.show(60);
+    expect(s.coach!.steps.at(-1)!.case).toBe(oll("o33"));
+  });
+
   it("should draw nothing where there is no cube, and forget one that was mixed", () => {
     const s = new Solver(SOLVED);
     s.show(15);

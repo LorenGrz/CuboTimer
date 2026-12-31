@@ -1,19 +1,12 @@
-import { LETTERS, letterAt, turn, type Cube } from "../cube";
+import { turn, type Cube } from "../cube";
 import type { Fit } from "./fit";
-import { clearOf, FROM, off, type Clear } from "./plan";
+import { clearOf, least, looksOf } from "./plan";
 
 const TURNS = ["U", "R", "F", "L", "B", "D"].flatMap((f) =>
   ["", "'", "2"].map((s) => f + s),
 );
 
 type Next = { cube: Cube; moves: string[]; looks: Uint8Array[] };
-
-const looksOf = (cube: Cube): Uint8Array[] => {
-  const colors = cube.map((_, i) => LETTERS.indexOf(letterAt(cube, i)));
-  return FROM.map((from) => Uint8Array.from(from, (spot) => colors[spot]!));
-};
-const least = (clear: readonly Clear[], looks: readonly Uint8Array[]) =>
-  Math.min(...looks.map((l) => off(clear, l)));
 
 /** Pictures in a row that have to say the same. */
 const FRAMES = 3;
