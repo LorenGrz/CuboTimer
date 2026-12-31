@@ -23,6 +23,12 @@ export const FROM = [0, 1, 2, 3].map((k) =>
   }),
 );
 
+/** What is seen of a cube from each side it may be held by. */
+export const looksOf = (cube: Cube): Uint8Array[] => {
+  const colors = cube.map((_, i) => LETTERS.indexOf(letterAt(cube, i)));
+  return FROM.map((from) => Uint8Array.from(from, (spot) => colors[spot]!));
+};
+
 /** How much better the cube after another move has to explain what is seen, and in how many pictures. */
 const LEAD = 5;
 const FRAMES = 2;
@@ -50,11 +56,7 @@ export class Plan {
   ) {
     this.states = [start];
     for (const m of moves) this.states.push(turn(this.states.at(-1)!, m));
-    this.looks = this.states.map((cube) =>
-      FROM.map((from) =>
-        Uint8Array.from(from, (spot) => LETTERS.indexOf(letterAt(cube, spot))),
-      ),
-    );
+    this.looks = this.states.map(looksOf);
     this.jump(0);
   }
 
@@ -109,6 +111,15 @@ export class Plan {
       for (const look of this.looks[n]!)
         if (off(clear, look) <= clear.length * slack) return n;
     return null;
+  }
+
+  /** How many of the stickers seen without doubt are another colour in the cube of the list that has the fewest. */
+  misses(fit: Fit): number {
+    const clear = clearOf(fit);
+    const end = this.done + AHEAD + 1;
+    return Math.min(
+      ...this.looks.slice(this.done, end).map((l) => least(clear, l)),
+    );
   }
 
   /**
@@ -195,3 +206,9 @@ export const off = (clear: readonly Clear[], look: Uint8Array): number =>
     const close = (is === RED && c === ORANGE) || (is === ORANGE && c === RED);
     return sum + (close ? 0.5 : 1);
   }, 0);
+
+/** How many are another colour, from the side that explains them best. */
+export const least = (
+  clear: readonly Clear[],
+  looks: readonly Uint8Array[],
+): number => Math.min(...looks.map((l) => off(clear, l)));

@@ -3,6 +3,7 @@ import {
   isSolved,
   LETTERS,
   letterAt,
+  NORMAL,
   STICKERS,
   upright,
   type Cube,
@@ -16,10 +17,10 @@ import { Fitter, type Fit } from "./fit";
 import type { Outline } from "./outline";
 import { Loose } from "./loose";
 import { Place } from "./place";
-import { clearOf, Plan } from "./plan";
+import { clearOf, least, looksOf, Plan } from "./plan";
 import { WholeReader } from "./whole";
 import { matrix, project, SEEN, SIDE, type Pose } from "./pose";
-import { TopReader, type Belief } from "./top";
+import { AROUND, TopReader, type Belief } from "./top";
 
 export type EyeEvent =
   /** A move of the plan was made. */
@@ -62,6 +63,10 @@ const LINGER = 8;
 const OTHER = 10;
 /** The same half way in an algorithm, or if it goes back to an earlier phase: fingers hide a lot by then. */
 const OTHER_DOING = 90;
+/** What a picture counts of those if the case explains it better than any step of the algorithm. */
+const NO_STEP = 3;
+/** Pictures with the pairs done and a sure case to believe that they were finished in another way than told. */
+const FINISHED = 12;
 /** Pictures with the pairs done it takes to believe they are: doing them it may look so for a moment. */
 const STEADY = 8;
 /** Pictures that look like no cube expected it takes to forget what it was, and many more in an algorithm. */
@@ -119,6 +124,8 @@ export class Eye {
   whole = false;
   private frame = 0;
   private other = 0;
+  /** Pictures that say the last pairs were done out of the plan. */
+  private ahead = 0;
   private stale = 0;
   /** How much more the pairs look done than not, lately. */
   private steady = 0;
@@ -510,6 +517,7 @@ export class Eye {
     const now = upright(this.now!);
     if (this.free?.cube.join() !== now.join()) this.free = new Loose(now);
     const free = this.free!;
+    if (this.finished(fit, now, free.like(fit), events)) return;
     const next = free.read(fit);
     if (next) {
       this.become(next, true);
@@ -526,6 +534,41 @@ export class Eye {
       this.forget();
       events.push({ type: "open" });
     }
+  }
+
+  /**
+   * The last pairs, done in another way than told: the picture is not of the cube known, its lower rows are done and
+   * the top is surely a case. Not if the slot out of sight was open: nobody saw it done.
+   */
+  private finished(
+    fit: Fit,
+    now: Cube,
+    expected: boolean,
+    events: EyeEvent[],
+  ): boolean {
+    const front = expected ? null : this.top.front(fit);
+    if (
+      typeof front !== "number" ||
+      !slotDone(now, AROUND[(front + 2) % 4]!, AROUND[(front + 3) % 4]!) ||
+      !this.top.add(fit, front)
+    ) {
+      if (expected && this.ahead) {
+        this.ahead = 0;
+        this.top.forget();
+      }
+      return false;
+    }
+    if (!this.ahead) {
+      this.top.forget();
+      this.top.add(fit, front);
+    }
+    this.ahead++;
+    const { belief } = this.top;
+    if (this.ahead < FINISHED || !belief?.sure) return false;
+    this.ahead = 0;
+    this.become(belief.cube, belief.whole);
+    events.push({ type: "cube", cube: belief.cube });
+    return true;
   }
 
   /** The last layer: its case is read, and then its algorithm followed. */
@@ -548,7 +591,7 @@ export class Eye {
     }
     if (step !== null) {
       // Before it starts, the top turned by hand looks nearly the same: the case itself has to say so.
-      if (doing) this.other = 0;
+      if (doing && typeof front !== "number") this.other = 0;
       this.strange = 0;
     }
     if (onWay) return;
@@ -571,7 +614,13 @@ export class Eye {
     this.stale = 0;
     const belief = this.top.belief;
     this.believed = belief;
-    this.check(belief, events);
+    // A step may look nearly like it by chance: the case has to explain the picture better.
+    const astray =
+      belief !== null &&
+      (step === null ||
+        plan!.misses(fit) > least(clearOf(fit), looksOf(belief.cube)) + 1);
+    if (doing && !astray) this.other = 0;
+    this.check(belief, astray, events);
   }
 
   /** Something that is neither the cube it was nor one on its way: after a while, it was mixed. */
@@ -608,10 +657,12 @@ export class Eye {
   }
 
   /** What was read of the last layer against the cube it should be. */
-  private check(belief: Belief | null, events: EyeEvent[]) {
+  private check(belief: Belief | null, astray: boolean, events: EyeEvent[]) {
     const { plan, cube } = this;
     if (!belief || (!cube && this.steady < STEADY)) return;
-    if (cube && this.top.fits(upright(plan?.now ?? cube))) {
+    // Half way in an algorithm the top may be as in the case and the rows below not.
+    const other = astray && (plan?.busy ?? false);
+    if (cube && !other && this.top.fits(upright(plan?.now ?? cube))) {
       this.other = 0;
       // The same case, and now the rest of it is known too.
       if (belief.whole && belief.sure && !this.whole) {
@@ -623,8 +674,9 @@ export class Eye {
     const now = plan?.now ?? cube;
     // The yellows do not come undone by themselves: that takes longer to believe.
     const undone = now && isOriented(upright(now)) && !isOriented(belief.cube);
-    if (cube && ++this.other < (undone || plan?.busy ? OTHER_DOING : OTHER))
-      return;
+    const slow = undone || plan?.busy;
+    this.other += slow && astray && belief.sure ? NO_STEP : 1;
+    if (cube && this.other < (slow ? OTHER_DOING : OTHER)) return;
     if (!belief.sure) {
       // Surely not that one any more, and which one it is takes another side.
       const turned = belief.yellow && now && !alike(upright(now), belief);
@@ -754,6 +806,15 @@ const pairs = (cube: Cube): boolean => {
   const c = upright(cube);
   return STICKERS.every((s, i) => s.p[1] === 1 || letterAt(c, i) === s.f);
 };
+
+/** The pair that goes between those sides, in its place; the cube with yellow up. */
+const slotDone = (cube: Cube, a: Letter, b: Letter): boolean =>
+  STICKERS.every(({ p, f }, i) => {
+    const mine = [a, b].every((l) =>
+      NORMAL[l].every((v, k) => k === 1 || v === 0 || v === p[k]),
+    );
+    return !mine || p[1] === 1 || letterAt(cube, i) === f;
+  });
 
 /** How much a picture says that the cube is solved: every side of one colour, as far as fingers let see. */
 function evenly(fit: Fit): number {
