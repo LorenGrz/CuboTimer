@@ -98,7 +98,7 @@ export function Segmented<T extends string | number>({
   onChange,
 }: {
   label: string;
-  options: Option<T>[];
+  options: readonly Option<T>[];
   value: T;
   onChange: (v: T) => void;
 }) {

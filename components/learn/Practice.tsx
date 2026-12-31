@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { caseStart, setup, type Case } from "@/lib/learn/cases";
-import { SOLVED, tokens } from "@/lib/learn/cube";
+import { heldStart, setup, type Case } from "@/lib/learn/cases";
+import { HELD, tokens } from "@/lib/learn/cube";
 import { caseName, recognize } from "@/lib/learn/explain";
 import {
   allCases,
@@ -23,17 +23,17 @@ const stepsOf = (c: Case): Step[] => [
     phase: "setup",
     title: "Armá el caso",
     why: [
-      "Desde el cubo resuelto, amarillo arriba y azul al frente. Con estos movimientos aparece el caso.",
+      "Desde el cubo resuelto, amarillo arriba y verde al frente. Con estos movimientos aparece el caso.",
     ],
     moves: setup(c),
-    start: SOLVED,
+    start: HELD,
   },
   {
     phase: c.set,
     title: caseName(c),
-    why: [recognize(c, caseStart(c))],
+    why: [recognize(c, heldStart(c.alg))],
     moves: tokens(c.alg),
-    start: caseStart(c),
+    start: heldStart(c.alg),
     case: c,
   },
 ];
@@ -136,7 +136,7 @@ export function Practice({
           <FromSolved key={now.c.id} onSolve={onSolve}>
             {(onLost) => (
               <Run
-                start={SOLVED}
+                start={HELD}
                 steps={now.steps}
                 onLost={onLost}
                 hide={learn.cards[now.c.id] !== undefined}
