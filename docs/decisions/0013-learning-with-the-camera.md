@@ -26,8 +26,20 @@ tells every turn, the front and the back ones too, and shows the case and its al
 - What was read of a side is turned until it is of one cube with the others (`settle`): held flat in front of
   the camera it does not say which way it was up. A side is replaced when it is read again, never dropped.
 - Two camera spots: across from the solver (webcam, sees the back) and on their side (a propped phone).
-- The cross is not guided. With it done, one turn of the whole cube is enough to read it, and the pairs, OLL
-  and PLL are guided from the side the solver has in front.
+- A mixed cube is known once its six sides were seen, in any order, and the cross is guided one edge at a time
+  (`nextEdge`): about 8 moves on average against 5.6 of the best cross, but each move can be told what it is for.
+  If the cross is done unseen, one turn of the whole cube is enough to read it.
+- Everything is told with green in front and the cube is never turned round: a pair of the back has its own version
+  of the algorithm of its case (`Case.places`), so about one pair in four has a turn of the back face. The first
+  version turned the cube to bring each pair to the front, and it was what slowed the solve the most.
+- Hands hide the cube and one sticker, or a shirt, may look like a cube for a moment. The real one does not change
+  its size or jump from a picture to the next (`Place`): on recorded solves that took the jumps from 34 to 4.
+- A solve ends when the cube is seen solved, not when the moves of the plan are over. The turns of the top before
+  and after an algorithm can be done in any way.
+- The picture is shown as in a mirror unless the camera looks away from the screen. Some webcams already give it
+  mirrored: six sides that are only a cube the other way round say so.
+- The 3D cube shows a turn as it is made; if several were skipped only the colours change.
+- The clock starts with the first turn after the cube was known.
 - The solver is CFOP on purpose (optimal cross by table, pairs by search, one-look OLL and PLL): it
   teaches the method, not the shortest solution.
 - OLL and PLL are the ones of Cuby's video, with the typo of OLL 40 fixed. F2L cases are computed.

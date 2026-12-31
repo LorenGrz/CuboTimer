@@ -18,7 +18,7 @@ See AGENTS.md for the full table (dev/test/lint/typecheck/format/format:check).
 
 - `lib/cube.ts` (NxN sticker model: `solved`, `apply`, `parseMove`), `lib/scramble.ts` (`scramble`: WCA scrambles from cubing.js loaded from `public/cubing/`; `scrambleQueue`: current + next in the background), `lib/stats.ts` (`effective`, `average`/`bestAverage` with the WCA trim, `mean`, `summary`, `format`), `lib/timer.ts` (`step`: idle → armed → inspect → hold → ready → run → done), `lib/storage.ts` (`parseSaved`, key `cubotimer:v1`: settings + one solve list per size), `lib/wake.ts`, `lib/sound.ts`, `lib/install.ts`.
 - `components/useScrambles.ts` (the queue through `useSyncExternalStore`); `components/App.tsx`: state, keys and pointer, `data-phase` for the focus mode; `Clock` (rAF, inspection colours), `Hands`, `Net`, `Notation` (notation guide), `Times` (`StatsSummary`, `StatsTable`, `TimesList`, `SolveActions`), `Settings`, `ui.tsx` (`Sheet`, `Segmented`, `Switch`, `IconButton`).
-- `/aprender` (`app/aprender`, `components/learn/`): `LearnApp` (tabs Guía, Casos, Practicar, Resolver), `Run` (camera or 3D cube + steps), `Live` (camera overlay), `Scanner`. `lib/learn/`: `cube`, `cases`, `f2l` (41 cases by search), `solve` (CFOP), `facelets` (colours to cube), `coach` (progress through steps), `progress` (spaced repetition, key `cubotimer:learn:v1`), `vision/` (`track`, `follow`, `scan`; ADR 0013).
+- `/aprender` (`app/aprender`, `components/learn/`): `LearnApp` (the shell and its sections), `Solver` (guided solve, always the same screen), `Camera`, `Fly` (stickers from the picture to the drawing), `Cube3D`, `Flat`, `Diagram`, `Run` (exercises). `lib/learn/`: `cube`, `cases`, `f2l` (41 cases by search), `solve` (CFOP), `facelets` (colours to cube), `coach` (progress through steps), `progress` (spaced repetition, key `cubotimer:learn:v1`), `watcher` (live state), `vision/` (`fit`, `eye`, `whole`, `top`, `plan`; ADR 0013).
 - `public/sw.js` + `manifest.webmanifest`: installable and offline (ADR 0009); the worker also keeps `public/cubing/*` (from `files.json`) at install.
 
 ## Conventions
@@ -36,4 +36,4 @@ See the stack conventions section in AGENTS.md for stack-specific rules.
 - Base branch: main (light flow, ADR 0008) — rules: "Workflow contract" in AGENTS.md
 - Deploy: GitHub Pages via `.github/workflows/deploy.yml` on push to main
 
-Last validated: 2026-12-29
+Last validated: 2026-12-31
