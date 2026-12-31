@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { Case } from "@/lib/learn/cases";
-import { randomMoves, run, SOLVED } from "@/lib/learn/cube";
+import { randomMoves, run, HELD } from "@/lib/learn/cube";
 import { LESSONS, type Lesson } from "@/lib/learn/lessons";
 import { known, type Learn } from "@/lib/learn/progress";
 import { solveCfop, type Step } from "@/lib/learn/solve";
 import { Button, IconButton } from "@/components/ui";
-import { CaseGrid, Player } from "./Cases";
+import { CaseList, Player } from "./Cases";
 import { FromSolved } from "./Ready";
 import { Run, seconds, type Result } from "./Run";
 
@@ -76,7 +76,7 @@ export function Guide(props: Props) {
 
 function exercise(kind: NonNullable<Lesson["exercise"]>): Step[] {
   const moves = randomMoves();
-  const all = solveCfop(run(SOLVED, moves));
+  const all = solveCfop(run(HELD, moves));
   const keep = {
     cross: ["cross"],
     f2l: ["cross", "f2l"],
@@ -86,9 +86,9 @@ function exercise(kind: NonNullable<Lesson["exercise"]>): Step[] {
     {
       phase: "setup",
       title: "Mezclá",
-      why: ["Desde el cubo resuelto, amarillo arriba y azul al frente."],
+      why: ["Desde el cubo resuelto, amarillo arriba y verde al frente."],
       moves,
-      start: SOLVED,
+      start: HELD,
     },
     ...all.filter((s) => keep.includes(s.phase)),
   ];
@@ -123,7 +123,7 @@ function Read({
       {steps ? (
         <FromSolved key={steps[0]!.moves.join(" ")} onSolve={props.onSolve}>
           {(onLost) => (
-            <Run start={SOLVED} steps={steps} onLost={onLost} onEnd={setResult}>
+            <Run start={HELD} steps={steps} onLost={onLost} onEnd={setResult}>
               <section className="rise flex flex-col gap-4">
                 <h2 className="font-display text-3xl">Hecho</h2>
                 {result && (
@@ -168,7 +168,7 @@ function Read({
               ))}
             </ul>
           </section>
-          {lesson.cases && <CaseGrid cases={lesson.cases} {...props} />}
+          {lesson.cases && <CaseList cases={lesson.cases} {...props} />}
         </>
       )}
     </article>

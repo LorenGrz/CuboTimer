@@ -1,12 +1,15 @@
 import { LAST_LAYER, type Case } from "./cases";
+import { edgeNote } from "./cross";
 import {
   at,
   centerAt,
+  COLOR_NAME,
   layerOf,
   letterAt,
   NORMAL,
   rotate,
   run,
+  STICKERS,
   type Cube,
   type Letter,
   type Vec,
@@ -91,6 +94,7 @@ export function caseName(c: Case): string {
     const same = LAST_LAYER.filter((o) => o.set === "pll" && o.name === c.name);
     return same.length === 1 ? c.name : `${c.name} ${same.indexOf(c) + 1}`;
   }
+  if (c.set === "cross") return c.name;
   if (c.set === "f2l") return `Pareja ${c.name}`;
   const g = GROUP_NAME[c.group] ?? c.group.replace("Patrón ", "");
   return `${g[0]!.toUpperCase()}${g.slice(1)} ${c.name}`;
@@ -149,7 +153,7 @@ const PLL_SHAPE: Record<string, string> = {
 
 /** Why a case has the name it has, and what its number is. */
 export function whyName(c: Case): string {
-  if (c.set === "f2l") return "";
+  if (c.set === "f2l" || c.set === "cross") return "";
   const like = LAST_LAYER.filter(
     (o) =>
       o.set === c.set &&
@@ -176,8 +180,63 @@ const SIDE_NAME = {
   L: "A la izquierda",
 };
 
-/** How to tell the case at a glance. */
-export function recognize(c: Case, start: Cube): string {
+const TOWARDS: Record<Letter, string> = {
+  U: "hacia arriba",
+  D: "hacia abajo",
+  F: "hacia adelante",
+  B: "hacia atrás",
+  R: "hacia la derecha",
+  L: "hacia la izquierda",
+};
+/** Where the two pieces of the pair that goes between those sides are, and which way they look. */
+function pairNote(start: Cube, [a, b]: readonly [Letter, Letter]): string {
+  const [front, right] = [centerAt(start, a), centerAt(start, b)];
+  const own = [front, right, centerAt(start, "D")];
+  const cubies = STICKERS.map(({ p }) =>
+    STICKERS.flatMap((o, i) => (o.p.join() === p.join() ? [i] : [])),
+  );
+  const find = (colors: readonly Letter[]) =>
+    cubies.find(
+      (list) =>
+        list.length === colors.length &&
+        list.every((i) => colors.includes(letterAt(start, i))),
+    )!;
+  const corner = find(own);
+  const edge = find(own.slice(0, 2));
+  const place = (i: number) => {
+    const [x, y, z] = STICKERS[i]!.p;
+    return [
+      y === 1 ? "arriba" : y === -1 ? "abajo" : "en el medio",
+      z === 1 ? "adelante" : z === -1 ? "atrás" : "",
+      x === 1 ? "a la derecha" : x === -1 ? "a la izquierda" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
+  const white = corner.find((i) => letterAt(start, i) === own[2])!;
+  // On top, the colour that is seen from above is the one that says it all.
+  const shown =
+    edge.find((i) => STICKERS[i]!.f === "U") ??
+    edge.find((i) => letterAt(start, i) === front)!;
+  return `La esquina está ${place(white)}, con el blanco ${TOWARDS[STICKERS[white]!.f]}. La arista está ${place(shown)}, con el ${COLOR_NAME[letterAt(start, shown)]} ${TOWARDS[STICKERS[shown]!.f]}.`;
+}
+
+/** The sides each of the ways of a case is for, clockwise from above: see `Case.places`. */
+const ROUND = ["F", "R", "B", "L"] as const;
+export const PAIR_SIDES = ROUND.map(
+  (f, k) => [f, ROUND[(k + 1) % 4]!] as const,
+);
+/** The colours of the edge or the pair a case is about, done on side `k`. */
+export const colorsOf = (c: Case, start: Cube, k: number): Letter[] =>
+  c.set === "cross"
+    ? [centerAt(start, ROUND[k]!)]
+    : c.set === "f2l"
+      ? PAIR_SIDES[k]!.map((f) => centerAt(start, f))
+      : [];
+
+/** How to tell the case at a glance; of an edge or a pair, the one that goes on side `k`. */
+export function recognize(c: Case, start: Cube, k = 0): string {
+  if (c.set === "cross") return edgeNote(start, ROUND[k]!);
   if (c.set === "pll")
     return `${(["F", "R", "B", "L"] as const)
       .map((f) => {
@@ -193,7 +252,7 @@ export function recognize(c: Case, start: Cube): string {
         return `${SIDE_NAME[f]}, ${what}`;
       })
       .join(". ")}.`;
-  if (c.set === "f2l") return c.group + ".";
+  if (c.set === "f2l") return pairNote(start, PAIR_SIDES[k]!);
   const up = (x: number, z: number) =>
     letterAt(start, at([x, 1, z], "U")) === centerAt(start, "U");
   const edges = [up(0, -1), up(1, 0), up(0, 1), up(-1, 0)];

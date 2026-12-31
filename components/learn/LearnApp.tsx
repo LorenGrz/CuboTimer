@@ -15,7 +15,7 @@ import { load } from "@/lib/storage";
 import { keepAwake } from "@/lib/wake";
 import { Button, Field, IconButton, Segmented, Sheet } from "@/components/ui";
 import { Camera } from "./Camera";
-import { Cases } from "./Cases";
+import { Study } from "./Cases";
 import { Guide } from "./Guide";
 import { Practice } from "./Practice";
 import { Solver } from "./Solver";
@@ -24,25 +24,25 @@ import { Bar } from "./Status";
 import { goTo, useHash } from "./useHash";
 import { WatcherProvider } from "./useWatcher";
 
-/** What else there is to study, out of the way in the settings. */
-const LIBRARY = [
-  { id: "casos", label: "Todos los casos" },
-  { id: "practicar", label: "Practicar de memoria" },
-  { id: "guia", label: "Guía del método" },
+/** What there is under each tab: the second one has the list and what goes with it. */
+const TABS = [
+  { value: "practicar", label: "Practicar" },
+  { value: "estudiar", label: "Estudiar" },
 ] as const;
+const SECTIONS = ["practicar", "estudiar", "repasar", "guia"] as const;
 
 /**
- * The learning side of the timer, on one screen: the camera on the left, always on, and on the right how far
- * the cube in it is and what comes next.
+ * The learning side of the timer. Practising, on one screen: the camera on the left and on the right how far the cube
+ * in it is and what comes next. Studying: every case of the four phases.
  */
 export function LearnApp() {
   const [learn, setLearn] = useState<Learn>(loadLearn);
   const [watcher] = useState(() => new Watcher());
   const [settings, setSettings] = useState(false);
-  const [section, item] = useHash();
-  const tab = LIBRARY.find((t) => t.id === section)?.id ?? "aprender";
+  const [section, item, id, side] = useHash();
+  const tab = SECTIONS.find((s) => s === section) ?? "practicar";
   const only =
-    tab === "practicar" ? allCases().find((c) => c.id === item) : undefined;
+    tab === "repasar" ? allCases().find((c) => c.id === item) : undefined;
 
   const change = (patch: Partial<Learn>) =>
     setLearn((l) => {
@@ -50,7 +50,7 @@ export function LearnApp() {
       saveLearn(next);
       return next;
     });
-  const solve = () => goTo("aprender");
+  const solve = () => goTo("practicar");
 
   // Outside systems: the page theme (the timer's), the offline worker and the screen wake lock.
   useEffect(() => {
@@ -61,7 +61,7 @@ export function LearnApp() {
   const props = {
     learn,
     onLearn: change,
-    onPractice: (c: Case) => goTo("practicar", c.id),
+    onPractice: (c: Case) => goTo("repasar", c.id),
   };
   return (
     <WatcherProvider value={watcher}>
@@ -85,13 +85,14 @@ export function LearnApp() {
               <path d="M12 13.5V9.5M10 3h4" />
             </svg>
           </Link>
-          {tab === "aprender" ? (
-            <p className="font-display text-sm">Aprender</p>
-          ) : (
-            <Button variant="quiet" className="h-10!" onClick={solve}>
-              Volver al cubo
-            </Button>
-          )}
+          <div className="w-full max-w-72">
+            <Segmented
+              label="Sección"
+              value={tab === "practicar" ? tab : "estudiar"}
+              onChange={(v) => goTo(v)}
+              options={TABS}
+            />
+          </div>
           <IconButton
             label="Configuración"
             onClick={() => setSettings(true)}
@@ -103,15 +104,20 @@ export function LearnApp() {
           </IconButton>
         </header>
 
-        <main className="grid min-h-0 flex-1 gap-5 lg:grid-cols-2 lg:gap-8">
-          <div className="min-h-0">
-            <Camera key={learn.view} view={learn.view} id={CAMERA_ID} />
-          </div>
+        <main
+          className={`grid min-h-0 flex-1 gap-5 lg:gap-8 ${tab === "estudiar" ? "" : "lg:grid-cols-2"}`}
+        >
+          {/* The list needs no camera: it is off there. */}
+          {tab !== "estudiar" && (
+            <div className="min-h-0">
+              <Camera key={learn.view} view={learn.view} id={CAMERA_ID} />
+            </div>
+          )}
           <div
             key={tab}
             className="rise flex min-h-0 min-w-0 flex-col gap-5 overflow-x-hidden overflow-y-auto"
           >
-            {tab === "aprender" && (
+            {tab === "practicar" && (
               <>
                 <Bar />
                 <div className="flex min-h-0 flex-1 flex-col">
@@ -119,8 +125,10 @@ export function LearnApp() {
                 </div>
               </>
             )}
-            {tab === "casos" && <Cases {...props} />}
-            {tab === "practicar" && (
+            {tab === "estudiar" && (
+              <Study {...props} set={item} id={id} side={side} />
+            )}
+            {tab === "repasar" && (
               <Practice
                 key={only?.id ?? "all"}
                 learn={learn}
@@ -148,22 +156,6 @@ export function LearnApp() {
           onClose={() => setSettings(false)}
           title="Configuración"
         >
-          <Field label="Para repasar">
-            <div className="flex flex-wrap gap-2">
-              {LIBRARY.map(({ id, label }) => (
-                <Button
-                  key={id}
-                  variant="quiet"
-                  onClick={() => {
-                    goTo(id);
-                    setSettings(false);
-                  }}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </Field>
           <Field label="Dónde está la cámara">
             <Segmented
               label="Dónde está la cámara"

@@ -36,7 +36,7 @@ Non-negotiable for every agent and model working in this repo (source: agents-co
 
 Minimal speedcubing timer (Spanish UI, almost no text): hold half a second to arm, release to start, any key or tap to stop. WCA scrambles for 2x2 to 7x7 (cubing.js: random-state 2x2 to 4x4), the scrambled cube drawn as an unfolded cross, WCA averages (ao5, ao12, ao100), optional 15 s inspection, installable and offline. Static site on GitHub Pages: https://lorengrz.github.io/CuboTimer/
 
-It also teaches Fridrich at `/aprender`: lessons, cases, spaced practice and solves guided by the camera (ADR 0013).
+It also teaches Fridrich at `/aprender`: "Practicar", solves guided by the camera, and "Estudiar", every case of the four phases (the same ones a solve is guided with), lessons and spaced practice (ADR 0013).
 
 ## Stack
 
@@ -124,7 +124,7 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 - Scrambles are async (cubing.js in a worker): `lib/scramble.ts` `scrambleQueue` shows one and computes the next; `useScrambles` reads it with `useSyncExternalStore`. The timer does not start while it is null. Tests mock `scramble` in `@/lib/scramble`.
 
 - Learning (`lib/learn`, `components/learn`, route `/aprender`) has its own cube model: stickers with an identity, held yellow up and blue in front. `lib/cube.ts` stays for the timer's NxN cross.
-- The OLL and PLL algorithms are the ones of the reference video; `lib/learn/solve.test.ts` runs each one. Do not "improve" them.
+- The OLL and PLL algorithms are the ones of the reference video; without the `U` some start or end with (`core` in `cases.ts`), as it cancelled with the turn that lines the top up; `lib/learn/solve.test.ts` runs each one. Do not "improve" them.
 - The camera code is pure (`lib/learn/vision`): `Tracker` fits the pose, `Follower` decides the move. `scene.ts` is a fake camera for tests only; tune against it and then with a real cube (ADR 0013).
 
 ## Documentation rules

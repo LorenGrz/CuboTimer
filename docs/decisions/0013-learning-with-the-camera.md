@@ -26,9 +26,11 @@ tells every turn, the front and the back ones too, and shows the case and its al
 - What was read of a side is turned until it is of one cube with the others (`settle`): held flat in front of
   the camera it does not say which way it was up. A side is replaced when it is read again, never dropped.
 - Two camera spots: across from the solver (webcam, sees the back) and on their side (a propped phone).
-- A mixed cube is known once its six sides were seen, in any order, and the cross is guided one edge at a time
-  (`nextEdge`): about 8 moves on average against 5.6 of the best cross, but each move can be told what it is for.
-  If the cross is done unseen, one turn of the whole cube is enough to read it.
+- A mixed cube is known once its six sides were seen, in any order. If the cross is done unseen, one turn of the
+  whole cube is enough to read it.
+- What a guided solve asks for is always a case of the list in "Estudiar", with the same drawing and the same moves.
+  For the cross that means 23 cases, one for each place an edge can be in (`crossCases`), that leave the other
+  three alone: about 9.3 moves on average against 5.7 of the best cross, but each move can be told what it is for.
 - Everything is told with green in front and the cube is never turned round: a pair of the back has its own version
   of the algorithm of its case (`Case.places`), so about one pair in five has a turn of the back face. The first
   version turned the cube to bring each pair to the front, and it was what slowed the solve the most.
@@ -42,7 +44,8 @@ tells every turn, the front and the back ones too, and shows the case and its al
 - The clock starts with the first turn after the cube was known.
 - The solver is CFOP on purpose (optimal cross by table, pairs by search, one-look OLL and PLL): it
   teaches the method, not the shortest solution.
-- OLL and PLL are the ones of Cuby's video, with the typo of OLL 40 fixed. F2L cases are computed.
+- OLL and PLL are the ones of Cuby's video, with the typo of OLL 40 fixed and
+  without the `U` some start or end with: next to the turn that lines the top up, it was two turns for nothing. F2L cases are computed.
 
 ## Alternatives considered
 

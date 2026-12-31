@@ -13,7 +13,6 @@ import {
   type Letter,
 } from "./cube";
 import {
-  nextEdge,
   nextPair,
   SLOTS,
   slotSolved,
@@ -22,6 +21,7 @@ import {
   type Step,
   type TopCase,
 } from "./solve";
+import { nextEdge } from "./cross";
 import type { EyeEvent } from "./vision/eye";
 
 /** A list of steps being done, with or without the camera telling where it goes. */
@@ -175,8 +175,12 @@ const asDrawn = (start: Cube, before: readonly string[], step: Step): Coach =>
       : []),
     { ...step, start: run(start, before) },
   ]);
-const turns = ({ before }: TopCase) =>
-  before.reduce((n, m) => n + (amount(m) === 2 ? 2 : 1), 0);
+/** Quarters of the top round the algorithm, before and after it. */
+const turns = ({ before, step }: TopCase) =>
+  [...before, ...step.moves.slice(-1).filter((m) => m[0] === "U")].reduce(
+    (n, m) => n + (amount(m) === 2 ? 2 : 1),
+    0,
+  );
 
 /**
  * What comes next, with that side in front all the time: an edge of the cross, a pair or the case of the last layer.

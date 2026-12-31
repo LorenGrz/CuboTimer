@@ -11,7 +11,8 @@ import {
 } from "./cube";
 import { f2lCases } from "./f2l";
 import { CELLS, facesOf, readAnyTurn, readCube } from "./facelets";
-import { fromScramble, solveCfop, solveCross } from "./solve";
+import { crossCases, nextEdge, solveCross } from "./cross";
+import { fromScramble, solveCfop } from "./solve";
 
 /** A repeatable random scramble. */
 function scramble(seed: number, n = 25): string[] {
@@ -38,6 +39,32 @@ describe("cases", () => {
       if (c.set === "oll") expect(isOriented(start), c.id).toBe(false);
       if (c.set === "pll") expect(isOriented(start), c.id).toBe(true);
       expect(isSolved(run(start, c.alg)), c.id).toBe(true);
+    }
+  });
+});
+
+describe("crossCases", () => {
+  it("should have the 23 places of an edge, each with a way home from every side", () => {
+    expect(crossCases()).toHaveLength(23);
+    for (const c of crossCases())
+      for (const alg of c.places!)
+        expect(hasCross(run(caseStart({ alg }), alg)), alg).toBe(true);
+  });
+
+  it("should be the ones a mixed cube is guided with", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      let cube = run(SOLVED, scramble(seed));
+      for (let done = 0; ;) {
+        const next = nextEdge(cube);
+        if (!next) break;
+        expect(next.done).toBeGreaterThanOrEqual(done);
+        const { case: found, moves } = next.step;
+        expect(crossCases()).toContain(found);
+        expect(found!.places).toContain(moves.join(" "));
+        cube = run(cube, moves);
+        done = next.done + 1;
+      }
+      expect(hasCross(cube)).toBe(true);
     }
   });
 });

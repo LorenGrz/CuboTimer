@@ -1,4 +1,4 @@
-import { caseStart, type Case } from "@/lib/learn/cases";
+import { heldStart, type Case } from "@/lib/learn/cases";
 import {
   at,
   CENTER,
@@ -23,6 +23,15 @@ export const pairOf = ([a, b]: readonly [Letter, Letter]): Set<number> => {
   return new Set(
     STICKERS.flatMap((s, i) =>
       s.p[0] === x && s.p[2] === z && s.p[1] < 1 ? [i] : [],
+    ),
+  );
+};
+/** The stickers of an edge of the cross, by its other colour. */
+export const edgeOf = (side: Letter): Set<number> => {
+  const [x, , z] = NORMAL[side];
+  return new Set(
+    STICKERS.flatMap(({ p }, i) =>
+      p[0] === x && p[1] === -1 && p[2] === z ? [i] : [],
     ),
   );
 };
@@ -59,8 +68,8 @@ export function Diagram({
   pair?: readonly [Letter, Letter] | undefined;
   className?: string;
 }) {
-  const start = cube ?? caseStart(c);
-  const two = pair ?? (["F", "R"] as const);
+  const start = cube ?? heldStart(c.alg);
+  const two = pair ?? ([centerAt(start, "F"), centerAt(start, "R")] as const);
   const mine = pairOf(two);
   const slot = slotOf(start, two);
   const fill = (i: number) => {
@@ -85,7 +94,7 @@ export function Diagram({
   );
   const spot = (v: number) => 40 + v * CELL;
   // Of the case and not of the cube: which turn of the top it ends with changes nothing of what to look for.
-  const moves = arrows && c.set === "pll" ? pllMoves(c, caseStart(c)) : [];
+  const moves = arrows && c.set === "pll" ? pllMoves(c, heldStart(c.alg)) : [];
   return (
     <svg
       viewBox="0 0 100 100"

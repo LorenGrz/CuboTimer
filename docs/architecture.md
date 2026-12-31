@@ -32,6 +32,8 @@ worker makes it work offline after the first visit (ADR 0009).
   what was seen of each side, how much is read, the time since the first turn); `nextCoach` picks the next edge
   of the cross, pair or last layer case, always with green in front; `hearNext` moves it with the camera's
   events. `Solver` always draws the same screen: 3D cube, flat drawing, moves, and what is being done and why.
+- Studying (`/aprender#estudiar`): `Study` lists `allCases()`; `nextCoach` only asks for cases of that list, with the
+  moves of `Case.places` for the side they are done on, and `Solver` links to each.
 - Seeing the cube: `Fitter` fits a 3D cube of unknown colours to the picture and gives the odds of every
   sticker in view, and `Place` keeps it from jumping to a sticker or a shirt while hands hide the cube. `Eye` notes down each side seen whole (six of them are a cube) and hands
   the rest to the reader for the stage: `WholeReader` (whole cube, cross done),

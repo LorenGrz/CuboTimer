@@ -1,7 +1,14 @@
 import { useState } from "react";
-import { caseStart, setup, VIDEO, type Case } from "@/lib/learn/cases";
-import { run, tokens } from "@/lib/learn/cube";
-import { caseName, explainMove, recognize } from "@/lib/learn/explain";
+import { heldStart, setup, VIDEO, type Case } from "@/lib/learn/cases";
+import { COLOR_NAME, run, tokens, upright } from "@/lib/learn/cube";
+import {
+  caseName,
+  colorsOf,
+  explainMove,
+  recognize,
+  whyName,
+} from "@/lib/learn/explain";
+import { CELLS, facesOf } from "@/lib/learn/facelets";
 import {
   allCases,
   known,
@@ -10,10 +17,12 @@ import {
   type Card,
   type Learn,
 } from "@/lib/learn/progress";
-import { Button, Segmented, Sheet } from "@/components/ui";
+import { Button, Field, Segmented, Sheet } from "@/components/ui";
 import { Cube3D } from "./Cube3D";
-import { Diagram } from "./Diagram";
+import { Diagram, edgeOf } from "./Diagram";
+import { Flat } from "./Flat";
 import { Moves } from "./Moves";
+import { goTo } from "./useHash";
 
 type Props = {
   learn: Learn;
@@ -21,29 +30,72 @@ type Props = {
   onPractice: (c: Case) => void;
 };
 
-/** Every case by group, with what is known marked. */
-export function Cases(props: Props) {
-  const [set, setSet] = useState<Case["set"]>("pll");
-  const list = allCases().filter((c) => c.set === set);
+/** What there is to learn in each phase, in the order of a solve. */
+const SETS = [
+  {
+    value: "cross",
+    label: "Cruz",
+    goal: "Las cuatro aristas blancas van abajo, cada una pegada al centro de su otro color. Se ponen de a una: mirá dónde está y llevala sin romper las que ya pusiste.",
+  },
+  {
+    value: "f2l",
+    label: "F2L",
+    goal: "Cada pareja es una esquina blanca y la arista con sus otros dos colores. Entran juntas, cuatro veces, y completan las dos capas de abajo.",
+  },
+  {
+    value: "oll",
+    label: "OLL",
+    goal: "Orientar: dejar toda la cara de arriba amarilla. Mirá solo los amarillos, los de arriba y los de los costados.",
+  },
+  {
+    value: "pll",
+    label: "PLL",
+    goal: "Permutar: con todo amarillo arriba, llevar cada pieza a su lugar. Mirá los costados; las flechas dicen qué se mueve.",
+  },
+] as const satisfies readonly {
+  value: Case["set"];
+  label: string;
+  goal: string;
+}[];
+
+/** Every case of the four phases: the same ones, with the same moves, that come up in a guided solve. */
+export function Study({
+  set: asked,
+  id,
+  side,
+  ...props
+}: Props & {
+  /** What the address asks for: a phase, one of its cases and the side it is done on. */
+  set: string | undefined;
+  id: string | undefined;
+  side: string | undefined;
+}) {
   const { learn, onLearn } = props;
+  const now = SETS.find((s) => s.value === asked) ?? SETS[0];
+  const list = allCases().filter((c) => c.set === now.value);
   const done = list.filter((c) => known(learn.cards[c.id])).length;
   const all = done === list.length;
   return (
     <div className="flex flex-col gap-6">
-      <Segmented
-        label="Grupo de casos"
-        value={set}
-        onChange={setSet}
-        options={[
-          { value: "f2l", label: "F2L" },
-          { value: "oll", label: "OLL" },
-          { value: "pll", label: "PLL" },
-        ]}
-      />
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-apagado">
+      <div className="w-full max-w-xl">
+        <Segmented
+          label="Fase"
+          value={now.value}
+          onChange={(set) => goTo("estudiar", set)}
+          options={SETS}
+        />
+      </div>
+      <p className="max-w-[68ch] text-lg leading-relaxed">{now.goal}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="mr-auto text-apagado">
           Sabés {done} de {list.length}
         </p>
+        <Button variant="quiet" onClick={() => goTo("guia")}>
+          Guía del método
+        </Button>
+        <Button variant="quiet" onClick={() => goTo("repasar")}>
+          Repasar de memoria
+        </Button>
         <Button
           variant="quiet"
           onClick={() => {
@@ -59,55 +111,80 @@ export function Cases(props: Props) {
           {all ? "Empezar de cero" : "Ya los sé todos"}
         </Button>
       </div>
-      <CaseGrid cases={list} {...props} />
+      <CaseGrid
+        cases={list}
+        open={list.find((c) => c.id === id) ?? null}
+        side={Number(side) || 0}
+        onOpen={(c) =>
+          c ? goTo("estudiar", now.value, c.id) : goTo("estudiar", now.value)
+        }
+        {...props}
+      />
     </div>
   );
 }
 
+/** The cases of a lesson. */
+export function CaseList(props: Props & { cases: readonly Case[] }) {
+  const [open, setOpen] = useState<Case | null>(null);
+  return <CaseGrid open={open} onOpen={setOpen} {...props} />;
+}
+
 /** Cases as cards grouped by shape; one opens with its cube to play. */
-export function CaseGrid({
+function CaseGrid({
   cases,
+  open,
+  side = 0,
+  onOpen,
   learn,
   onLearn,
   onPractice,
-}: Props & { cases: readonly Case[] }) {
-  const [open, setOpen] = useState<Case | null>(null);
+}: Props & {
+  cases: readonly Case[];
+  open: Case | null;
+  side?: number;
+  onOpen: (c: Case | null) => void;
+}) {
   const groups = [...new Set(cases.map((c) => c.group))];
   return (
     <>
       {groups.map((g) => (
         <section key={g} className="flex flex-col gap-3">
-          <h3 className="text-sm text-apagado">{g}</h3>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+          <h3 className="text-apagado">{g}</h3>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
             {cases
               .filter((c) => c.group === g)
-              .map((c) => {
-                const card = learn.cards[c.id];
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setOpen(c)}
-                    className="flex flex-col items-center gap-2 rounded-2xl bg-mesa p-3 transition duration-200 hover:-translate-y-1 hover:bg-veta active:translate-y-0 active:scale-[0.97]"
-                  >
-                    <Diagram c={c} className="w-24" />
-                    <span className="text-sm font-medium">{caseName(c)}</span>
-                    <Level card={card} />
-                  </button>
-                );
-              })}
+              .map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onOpen(c)}
+                  className="flex flex-col items-center gap-2 rounded-2xl bg-mesa p-3 transition duration-200 hover:-translate-y-1 hover:bg-veta active:translate-y-0 active:scale-[0.97]"
+                >
+                  <Drawing
+                    c={c}
+                    className={c.set === "cross" ? "w-full" : "w-28"}
+                  />
+                  <span className="text-sm font-medium">{caseName(c)}</span>
+                  <span className="mt-auto font-mono text-sm text-apagado">
+                    {c.alg}
+                  </span>
+                  <Level card={learn.cards[c.id]} />
+                </button>
+              ))}
           </div>
         </section>
       ))}
       <Sheet
         open={open !== null}
-        onClose={() => setOpen(null)}
+        onClose={() => onOpen(null)}
         title={open ? caseName(open) : ""}
       >
         {open && (
           <Detail
-            key={open.id}
+            key={`${open.id}-${side}`}
             c={open}
+            side={side}
             card={learn.cards[open.id]}
             onPractice={() => onPractice(open)}
             onKnown={() => {
@@ -120,6 +197,39 @@ export function CaseGrid({
         )}
       </Sheet>
     </>
+  );
+}
+
+/** A case as it is drawn in a guided solve, done on side `side`. */
+function Drawing({
+  c,
+  side = 0,
+  className,
+}: {
+  c: Case;
+  side?: number;
+  className: string;
+}) {
+  const start = heldStart(c.places?.[side] ?? c.alg);
+  const colors = colorsOf(c, start, side);
+  if (c.set !== "cross")
+    return (
+      <Diagram
+        c={c}
+        cube={start}
+        pair={c.set === "f2l" ? [colors[0]!, colors[1]!] : undefined}
+        className={className}
+      />
+    );
+  const flat = upright(start);
+  const mine = edgeOf(colors[0]!);
+  return (
+    <div className={className}>
+      <Flat
+        net={facesOf(flat)}
+        only={(f, i) => i === 4 || mine.has(flat[CELLS[f][i]!]!)}
+      />
+    </div>
   );
 }
 
@@ -139,25 +249,51 @@ function Level({ card }: { card: Card | undefined }) {
 
 function Detail({
   c,
+  side: first,
   card,
   onPractice,
   onKnown,
 }: {
   c: Case;
+  side: number;
   card: Card | undefined;
   onPractice: () => void;
   onKnown: () => void;
 }) {
+  const [side, setSide] = useState(first);
+  const alg = c.places?.[side] ?? c.alg;
+  const start = heldStart(alg);
+  const why = whyName(c);
   return (
     <div className="flex flex-col gap-5">
+      {c.places && (
+        <Field label={c.set === "cross" ? "Qué arista" : "Qué pareja"}>
+          <Segmented
+            label={c.set === "cross" ? "Qué arista" : "Qué pareja"}
+            value={side}
+            onChange={setSide}
+            options={c.places.map((_, k) => ({
+              value: k,
+              label: colorsOf(c, start, k)
+                .map((l) => COLOR_NAME[l])
+                .join("-"),
+            }))}
+          />
+        </Field>
+      )}
       <div className="flex items-center gap-4">
-        <Diagram c={c} className="w-28 shrink-0" />
-        <p className="leading-relaxed">{recognize(c, caseStart(c))}</p>
+        <Drawing
+          c={c}
+          side={side}
+          className={`${c.set === "cross" ? "w-44" : "w-32"} shrink-0`}
+        />
+        <p className="leading-relaxed">{recognize(c, start, side)}</p>
       </div>
-      <Player alg={c.alg} />
+      {why && <p className="leading-relaxed text-apagado">{why}</p>}
+      <Player key={alg} alg={alg} />
       <p className="text-sm text-apagado">
         Para armarlo desde el cubo resuelto:{" "}
-        <span className="font-mono text-texto">{setup(c).join(" ")}</span>
+        <span className="font-mono text-texto">{setup({ alg }).join(" ")}</span>
       </p>
       <div className="flex flex-wrap gap-3">
         <Button onClick={onPractice}>Practicarlo</Button>
@@ -183,7 +319,7 @@ function Detail({
 export function Player({ alg }: { alg: string }) {
   const moves = tokens(alg);
   const [done, setDone] = useState(0);
-  const start = caseStart({ alg });
+  const start = heldStart(alg);
   const next = moves[done];
   return (
     <div className="flex flex-col gap-4">

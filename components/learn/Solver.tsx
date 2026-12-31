@@ -11,32 +11,36 @@ import {
   centerAt,
   COLOR,
   COLOR_NAME,
+  HELD,
   heldLike,
   isSolved,
   LETTERS,
   letterAt,
-  NORMAL,
-  run,
-  SOLVED,
   STICKERS,
   upright,
   type Cube,
   type Letter,
 } from "@/lib/learn/cube";
 import { CELLS } from "@/lib/learn/facelets";
-import { caseName, explainMove, recognize, whyName } from "@/lib/learn/explain";
+import type { Case } from "@/lib/learn/cases";
+import {
+  caseName,
+  colorsOf,
+  explainMove,
+  recognize,
+  whyName,
+} from "@/lib/learn/explain";
 import type { EyeEvent } from "@/lib/learn/vision/eye";
 import type { Live, Net } from "@/lib/learn/watcher";
 import { Cube3D } from "./Cube3D";
-import { Diagram, pairOf } from "./Diagram";
+import { Diagram, edgeOf, pairOf } from "./Diagram";
 import { Flat } from "./Flat";
 import { Fly } from "./Fly";
 import { Moves } from "./Moves";
+import { goTo } from "./useHash";
 import { useGuide, useLive } from "./useWatcher";
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
-/** Yellow up and green in front: how every drawing is held. */
-const HELD = run(SOLVED, "y2");
 
 /**
  * A solve with the real cube, from the cross to the end, always on the same screen: the cube in 3D on the left, its
@@ -100,6 +104,7 @@ function Board({
   moves,
   now,
   title,
+  study,
   children,
 }: {
   /** The side towards the solver. */
@@ -110,6 +115,8 @@ function Board({
   /** The move to make, in words. */
   now?: ReactNode;
   title: string;
+  /** The case in the list. */
+  study?: { c: Case; side: number } | undefined;
   children: ReactNode;
 }) {
   return (
@@ -140,7 +147,21 @@ function Board({
         {now}
       </p>
       <header className="flex flex-col gap-2">
-        <h1 className="font-display text-3xl">{title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-3xl">{title}</h1>
+          {study && (
+            <button
+              type="button"
+              onClick={() =>
+                goTo("estudiar", study.c.set, study.c.id, String(study.side))
+              }
+              className="rounded-full px-3 py-2 text-sm text-apagado underline underline-offset-4 transition hover:text-texto"
+            >
+              Ver {study.c.set === "f2l" ? caseName(study.c) : "este caso"} en
+              Estudiar
+            </button>
+          )}
+        </div>
         <div className="flex flex-col gap-2 leading-relaxed text-apagado">
           {children}
         </div>
@@ -273,13 +294,7 @@ function Seen({ missing }: { missing: readonly Letter[] }) {
 /** The stickers of what is being put in its place, by identity. */
 function focusOf({ pair, edge }: Coach): Set<number> | null {
   if (pair) return pairOf(pair);
-  if (!edge) return null;
-  const [x, , z] = NORMAL[edge];
-  return new Set(
-    STICKERS.flatMap(({ p }, i) =>
-      p[0] === x && p[1] === -1 && p[2] === z ? [i] : [],
-    ),
-  );
+  return edge ? edgeOf(edge) : null;
 }
 
 /** What to do now with a cube that is known: an edge of the cross, a pair or the case of the last layer. */
@@ -297,6 +312,15 @@ function doing(coach: Coach, net: Net) {
   const flat = upright(now);
   const focus = focusOf(coach);
   const { case: found } = step;
+  const own = pair ?? (edge ? [edge] : []);
+  const side = Math.max(
+    0,
+    found
+      ? [0, 1, 2, 3].findIndex(
+          (k) => colorsOf(found, step.start, k).join() === own.join(),
+        )
+      : 0,
+  );
   const title = edge
     ? "Armá la cruz"
     : pair
@@ -315,7 +339,7 @@ function doing(coach: Coach, net: Net) {
         />
       }
       drawing={
-        found ? (
+        found && !edge ? (
           <Diagram c={found} cube={step.start} pair={pair} className="w-full" />
         ) : (
           <Flat
@@ -358,6 +382,7 @@ function doing(coach: Coach, net: Net) {
         )
       }
       title={title}
+      study={found && { c: found, side }}
     >
       {edge ? (
         <>
@@ -373,9 +398,9 @@ function doing(coach: Coach, net: Net) {
         <>
           <p>
             <b className="font-semibold text-texto">Cómo reconocerlo.</b>{" "}
-            {recognize(found, step.start)}
+            {recognize(found, step.start, side)}
           </p>
-          <p>{whyName(found)}</p>
+          {!pair && <p>{whyName(found)}</p>}
         </>
       ) : (
         step.why.slice(0, 2).map((w) => <p key={w}>{w}</p>)
