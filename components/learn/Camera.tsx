@@ -42,7 +42,7 @@ export function Camera({ view, id }: { view: View; id: string }) {
   const watcher = useWatcher();
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const [note, setNote] = useState("");
+  const [stuck, setStuck] = useState(false);
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
   const { reflected } = useLive();
@@ -92,7 +92,7 @@ export function Camera({ view, id }: { view: View; id: string }) {
     g.shadowBlur = 0;
   });
   const fail = useEffectEvent((e: unknown) => {
-    setNote("");
+    setStuck(false);
     setError(message(e));
   });
 
@@ -101,7 +101,7 @@ export function Camera({ view, id }: { view: View; id: string }) {
     let stop: (() => void) | null = null;
     let stream: MediaStream | null = null;
     let gone = false;
-    const slow = setTimeout(() => setNote(SLOW_TEXT), SLOW_MS);
+    const slow = setTimeout(() => setStuck(true), SLOW_MS);
     openCamera(view === "facing" ? "user" : "environment")
       .finally(() => clearTimeout(slow))
       .then(async (s) => {
@@ -116,7 +116,7 @@ export function Camera({ view, id }: { view: View; id: string }) {
         await v.play().catch(() => {
           // Interrupted by a quick close: nothing to show.
         });
-        setNote("");
+        setStuck(false);
         stop = watch(v, look);
       })
       .catch(fail);
@@ -128,16 +128,13 @@ export function Camera({ view, id }: { view: View; id: string }) {
     };
   }, [view, round]);
 
-  if (error)
-    return (
-      <NoCamera
-        error={error}
-        onRetry={() => {
-          setError("");
-          setRound((r) => r + 1);
-        }}
-      />
-    );
+  // Asks for it again without reloading, which would forget the cube.
+  const retry = () => {
+    setError("");
+    setStuck(false);
+    setRound((r) => r + 1);
+  };
+  if (error) return <NoCamera error={error} onRetry={retry} />;
   return (
     <div
       id={id}
@@ -155,12 +152,19 @@ export function Camera({ view, id }: { view: View; id: string }) {
         aria-hidden
         className={`absolute inset-0 size-full object-cover ${mirrored ? "-scale-x-100" : ""}`}
       />
-      <p
+      <div
         role="status"
-        className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/65 px-4 py-2 text-center text-sm text-white empty:hidden"
+        className="absolute inset-0 m-auto flex h-fit max-w-md flex-col items-center gap-4 px-6 text-center text-sm leading-relaxed empty:hidden"
       >
-        {note}
-      </p>
+        {stuck && (
+          <>
+            <p>{SLOW_TEXT}</p>
+            <Button variant="quiet" onClick={retry}>
+              Probar de nuevo
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
