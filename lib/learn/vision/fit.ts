@@ -194,8 +194,9 @@ export class Fitter {
       const strong = most ? (most - Math.min(r, g, b)) / most : 0;
       this.pale[i] = strong < 0.24 ? 1 : 0;
       const warm = r === most && g >= b;
+      // An orange sticker is as warm as a hand, but its colour is stronger.
       const skin =
-        warm && strong < 0.7 && g > 0.58 * r && g < 0.88 * r && b > 0.3 * r;
+        warm && strong < 0.58 && g > 0.58 * r && g < 0.88 * r && b > 0.3 * r;
       this.skin[i] = skin ? 1 : 0;
       if (most > 40 && strong > 0.33 && !skin) {
         const x = (i % img.width) >> 2;
