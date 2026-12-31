@@ -30,6 +30,26 @@ const MIX = "D2 F R2 U' B L2 F' U2 R D' L U B2";
 const start = run(SOLVED, MIX);
 
 describe("coach", () => {
+  it("should never ask for two turns of the top in a row, from the cross to the end", () => {
+    const faces = ["U", "R", "F", "D", "L", "B"];
+    for (let seed = 1; seed <= 40; seed++) {
+      const mix = Array.from(
+        { length: 20 },
+        (_, i) =>
+          faces[(seed * (i + 3) + i * i) % 6]! +
+          ["", "'", "2"][(seed + i) % 3]!,
+      );
+      let cube = run(SOLVED, mix);
+      const asked: string[] = [];
+      for (let c = nextCoach(cube, FRONT); c; c = nextCoach(cube, FRONT)) {
+        asked.push(...c.plan);
+        cube = run(c.start, c.plan);
+      }
+      expect(isSolved(upright(cube))).toBe(true);
+      expect(asked.join(" "), mix.join(" ")).not.toMatch(/U\S* U/);
+    }
+  });
+
   it("should move through the steps and note when each one ended", () => {
     const steps = solveCfop(start);
     let c = newCoach(start, steps);

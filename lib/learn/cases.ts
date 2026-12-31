@@ -310,13 +310,23 @@ const ROWS: readonly Row[] = [
   ["o57", "oll", "57", "Patrón Y", "M U R U R' U' R' F R F' M'", 2670],
 ];
 
+/**
+ * From the first turn that is not of the top to the last one. The video starts and ends some with a U of its own; with
+ * the one that puts the case as drawn, or the one that lines the top up at the end, they were two turns for nothing.
+ */
+function core(alg: string): string {
+  const moves = tokens(alg);
+  const own = moves.map((m) => m[0] !== "U");
+  return moves.slice(own.indexOf(true), own.lastIndexOf(true) + 1).join(" ");
+}
+
 export const LAST_LAYER: readonly Case[] = ROWS.map(
   ([id, set, name, group, alg, video]) => ({
     id,
     set,
     name,
     group,
-    alg,
+    alg: core(alg),
     video,
   }),
 );

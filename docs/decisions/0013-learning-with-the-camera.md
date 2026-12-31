@@ -44,7 +44,8 @@ tells every turn, the front and the back ones too, and shows the case and its al
 - The clock starts with the first turn after the cube was known.
 - The solver is CFOP on purpose (optimal cross by table, pairs by search, one-look OLL and PLL): it
   teaches the method, not the shortest solution.
-- OLL and PLL are the ones of Cuby's video, with the typo of OLL 40 fixed. F2L cases are computed.
+- OLL and PLL are the ones of Cuby's video, with the typo of OLL 40 fixed and
+  without the `U` some start or end with: next to the turn that lines the top up, it was two turns for nothing. F2L cases are computed.
 
 ## Alternatives considered
 

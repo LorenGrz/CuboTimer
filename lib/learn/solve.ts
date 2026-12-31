@@ -107,63 +107,83 @@ const pairName = (a: Letter, b: Letter) => `${COLOR_NAME[a]}-${COLOR_NAME[b]}`;
 
 type PairPlan = { steps: Step[]; end: Cube; cost: number };
 
-/** The way out of each place that leaves the rest alone, with the side faces only. */
-const OUT = ["R U R'", "R' U R", "L U L'", "L' U L"];
+/** The face to take a piece out of each place with: of the sides, that do not break the grip. */
+const OUT = [
+  ["R", "R'"],
+  ["R'", "R"],
+  ["L", "L'"],
+  ["L'", "L"],
+] as const;
+/** What it costs that a step undoes the last turn of the one before. */
+const UNDONE = 3;
 
-/** Solves the pair of slot `k` without turning the cube: pull the stuck pieces out and use its case. */
-function planPair(start: Cube, k: number): PairPlan {
+/**
+ * Solves the pair of slot `k` without turning the cube: pull the stuck pieces out, in the way that leaves them best,
+ * and use its case.
+ */
+function planPair(cube: Cube, k: number): PairPlan {
   const [a, b] = SLOTS[k]!;
-  const front = centerAt(start, a);
-  const right = centerAt(start, b);
+  const front = centerAt(cube, a);
+  const right = centerAt(cube, b);
   const name = pairName(front, right);
-  let cube = start;
-  const steps: Step[] = [];
-  for (;;) {
-    const spot = findPair(cube, front, right);
-    const stuck = [spot.corner, spot.edge].find((i) => {
-      const s = slotIndex(i);
-      return s !== -1 && s !== k;
-    });
-    if (stuck === undefined) break;
-    const out = OUT[slotIndex(stuck)]!;
-    const moves = tokens(out);
-    steps.push({
-      phase: "f2l",
-      title: `Sacar una pieza de la pareja ${name}`,
-      why: [
-        `La ${stuck === spot.corner ? "esquina" : "arista"} ${name} está metida en otro lugar (${where(stuck)}).`,
-        `Sacala con ${out}. Ese lugar no estaba resuelto, así que no rompés nada.`,
-      ],
-      moves,
-      start: cube,
-    });
-    cube = run(cube, moves);
+  const spot = findPair(cube, front, right);
+  const stuckIn = (c: Cube) => {
+    const { corner, edge } = findPair(c, front, right);
+    return [corner, edge].filter((i) => ![-1, k].includes(slotIndex(i)));
+  };
+  const all = stuckIn(cube);
+  const stuck = all[0];
+  if (stuck !== undefined) {
+    const [open, close] = OUT[slotIndex(stuck)]!;
+    return (
+      ["U", "U'", "U2"]
+        .map((up) => [open, up, close])
+        // Some of them put the other piece in as this one comes out.
+        .filter((moves) => stuckIn(run(cube, moves)).length < all.length)
+        .map((moves): PairPlan => {
+          const rest = planPair(run(cube, moves), k);
+          const undone = rest.steps[0]?.moves[0]?.[0] === close[0];
+          const step: Step = {
+            phase: "f2l",
+            title: `Sacar una pieza de la pareja ${name}`,
+            why: [
+              `La ${stuck === spot.corner ? "esquina" : "arista"} ${name} está metida en otro lugar (${where(stuck)}).`,
+              `Sacala con ${moves.join(" ")}. Ese lugar no estaba resuelto, así que no rompés nada.`,
+            ],
+            moves,
+            start: cube,
+          };
+          return {
+            steps: [step, ...rest.steps],
+            end: rest.end,
+            cost: pairCost(moves) + rest.cost + (undone ? UNDONE : 0),
+          };
+        })
+        .reduce((a, b) => (b.cost < a.cost ? b : a))
+    );
   }
   const known = f2lCaseOf(findPair(run(cube, TO_FRONT[k]!), front, right), k);
-  if (known) {
-    const { case: found, before, alg } = known;
-    const spot = findPair(cube, front, right);
-    const moves = [...before, ...alg];
-    steps.push({
-      phase: "f2l",
-      title: `Pareja ${name}`,
-      why: [
-        `Buscá la esquina blanca, ${COLOR_NAME[front]} y ${COLOR_NAME[right]}: está ${where(spot.corner)}. La arista ${name} está ${where(spot.edge)}.`,
-        `${found.group}.${before.length ? ` El ${before[0]!} del principio lo pone en posición.` : ""}`,
-        "Mientras lo hacés, no mires tus manos: ya buscá la pareja que sigue.",
-      ],
-      moves,
-      start: cube,
-      case: found,
-    });
-    cube = run(cube, moves);
-  }
-  // A turn of the back hides what you were tracking.
-  const cost = steps
-    .flatMap((s) => s.moves)
-    .reduce((n, m) => n + (m[0] === "B" ? 2 : 1), 0);
-  return { steps, end: cube, cost };
+  if (!known) return { steps: [], end: cube, cost: 0 };
+  const { case: found, before, alg } = known;
+  const moves = [...before, ...alg];
+  const step: Step = {
+    phase: "f2l",
+    title: `Pareja ${name}`,
+    why: [
+      `Buscá la esquina blanca, ${COLOR_NAME[front]} y ${COLOR_NAME[right]}: está ${where(spot.corner)}. La arista ${name} está ${where(spot.edge)}.`,
+      `${found.group}.${before.length ? ` El ${before[0]!} del principio lo pone en posición.` : ""}`,
+      "Mientras lo hacés, no mires tus manos: ya buscá la pareja que sigue.",
+    ],
+    moves,
+    start: cube,
+    case: found,
+  };
+  return { steps: [step], end: run(cube, moves), cost: pairCost(moves) };
 }
+
+/** A turn of the back hides what you were tracking. */
+const pairCost = (moves: readonly string[]): number =>
+  moves.reduce((n, m) => n + (m[0] === "B" ? 2 : 1), 0);
 
 export type NextPair = {
   /** The colours of its two sides, clockwise from above. */

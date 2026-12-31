@@ -124,7 +124,7 @@ Mechanical rules live in `eslint.config.*`, `tsconfig*.json`, and `.github/workf
 - Scrambles are async (cubing.js in a worker): `lib/scramble.ts` `scrambleQueue` shows one and computes the next; `useScrambles` reads it with `useSyncExternalStore`. The timer does not start while it is null. Tests mock `scramble` in `@/lib/scramble`.
 
 - Learning (`lib/learn`, `components/learn`, route `/aprender`) has its own cube model: stickers with an identity, held yellow up and blue in front. `lib/cube.ts` stays for the timer's NxN cross.
-- The OLL and PLL algorithms are the ones of the reference video; `lib/learn/solve.test.ts` runs each one. Do not "improve" them.
+- The OLL and PLL algorithms are the ones of the reference video; without the `U` some start or end with (`core` in `cases.ts`), as it cancelled with the turn that lines the top up; `lib/learn/solve.test.ts` runs each one. Do not "improve" them.
 - The camera code is pure (`lib/learn/vision`): `Tracker` fits the pose, `Follower` decides the move. `scene.ts` is a fake camera for tests only; tune against it and then with a real cube (ADR 0013).
 
 ## Documentation rules
