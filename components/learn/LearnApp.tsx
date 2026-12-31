@@ -71,13 +71,13 @@ export function LearnApp() {
   };
   return (
     <WatcherProvider value={watcher}>
-      <div className="mx-auto flex min-h-dvh max-w-app flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-dvh lg:px-8">
-        <header className="mb-3 flex h-12 shrink-0 items-center justify-between gap-1">
-          <IconLink label="Volver al timer" href="/" className="-ml-2">
+      <div className="tracks mx-auto flex min-h-dvh max-w-app flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-dvh lg:px-8">
+        <header className="mb-3 flex h-12 shrink-0 items-center justify-between gap-1 lg:mx-[calc(var(--side)+var(--gap))]">
+          <IconLink label="Volver al timer" href="/" className="-ml-2 shrink-0">
             <circle cx="12" cy="13.5" r="7.5" />
             <path d="M12 13.5V9.5M10 3h4" />
           </IconLink>
-          <div className="w-full max-w-72">
+          <div className="w-full max-w-72 min-w-0">
             <Segmented
               label="Sección"
               value={tab === "practicar" ? tab : "estudiar"}
@@ -88,7 +88,7 @@ export function LearnApp() {
           <IconButton
             label="Configuración"
             onClick={() => setSettings(true)}
-            className="-mr-2"
+            className="-mr-2 shrink-0"
           >
             <path d="M4 7h10m4 0h2M4 17h4m4 0h8" />
             <circle cx="16" cy="7" r="2" />

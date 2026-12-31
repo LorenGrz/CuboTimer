@@ -71,6 +71,20 @@ body {
   overscroll-behavior: none;
 }
 
+/* The three tracks of a wide screen: what is on the sides and the middle, with the two buttons of the header at its
+   ends. Both pages use them, so the buttons stay in place from one to the other. */
+@layer base {
+  .tracks {
+    --gap: 1.5rem;
+    --side: clamp(14rem, 20vw, 21rem);
+  }
+  @variant xl {
+    .tracks {
+      --gap: 2.5rem;
+    }
+  }
+}
+
 @layer base {
   * {
     scrollbar-width: thin;
