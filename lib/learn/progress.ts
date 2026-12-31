@@ -1,4 +1,5 @@
 import { LAST_LAYER, type Case } from "./cases";
+import { crossCases } from "./cross";
 import { f2lCases } from "./f2l";
 import type { View } from "./vision/pose";
 
@@ -136,7 +137,11 @@ export const PATH: readonly Case[] = [
   ]),
 ];
 
-export const allCases = (): readonly Case[] => [...f2lCases(), ...LAST_LAYER];
+export const allCases = (): readonly Case[] => [
+  ...crossCases(),
+  ...f2lCases(),
+  ...LAST_LAYER,
+];
 
 /** What to practise today: what is due, the weakest first, and then new cases up to the daily number. */
 export function session(l: Learn, day: number): Case[] {

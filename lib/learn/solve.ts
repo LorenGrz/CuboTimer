@@ -10,7 +10,6 @@ import {
   LETTERS,
   letterAt,
   NORMAL,
-  perm,
   run,
   simplify,
   SOLVED,
@@ -21,6 +20,7 @@ import {
   type Letter,
   type Vec,
 } from "./cube";
+import { crossEdge, otherOf, SIDES, solveCross, type Side } from "./cross";
 import { caseName, recognize } from "./explain";
 import { f2lCaseOf, type PairSpot } from "./f2l";
 
@@ -38,175 +38,6 @@ export type Step = {
 
 const FACE_MOVES = LETTERS.flatMap((f) => [f, `${f}2`, `${f}'`]);
 const AUF: readonly string[][] = [[], ["U"], ["U'"], ["U2"]];
-
-/* ---------- Cross ---------- */
-
-const SIDES = ["F", "R", "B", "L"] as const;
-type Side = (typeof SIDES)[number];
-
-const EDGE_POS = STICKERS.flatMap((s, i) =>
-  s.p.filter((v) => v === 0).length === 1 ? [i] : [],
-);
-const slotOf = new Map(EDGE_POS.map((p, i) => [p, i]));
-const EDGE_TURNS = FACE_MOVES.map((m) =>
-  EDGE_POS.map((p) => slotOf.get(perm(m)[p]!)!),
-);
-
-const crossKey = (e: readonly number[]) =>
-  e[0]! + 24 * (e[1]! + 24 * (e[2]! + 24 * e[3]!));
-
-let crossTable: Int8Array | null = null;
-
-/** Moves left to the cross for every place of its four edges: a breadth-first search from the solved cross. */
-function crossDistances(): Int8Array {
-  if (crossTable) return crossTable;
-  const dist = new Int8Array(24 ** 4).fill(-1);
-  const home = SIDES.map((f) =>
-    slotOf.get(at([NORMAL[f][0], -1, NORMAL[f][2]], "D"))!,
-  );
-  dist[crossKey(home)] = 0;
-  let level = [home];
-  for (let d = 1; level.length; d++) {
-    const next: number[][] = [];
-    for (const e of level)
-      for (const t of EDGE_TURNS) {
-        const to = e.map((s) => t[s]!);
-        const k = crossKey(to);
-        if (dist[k] !== -1) continue;
-        dist[k] = d;
-        next.push(to);
-      }
-    level = next;
-  }
-  crossTable = dist;
-  return dist;
-}
-
-/** Position of the white sticker of the edge that belongs on side `f`. */
-function crossEdge(cube: Cube, f: Side): number {
-  const white = centerAt(cube, "D");
-  const side = centerAt(cube, f);
-  return EDGE_POS.find(
-    (p) => letterAt(cube, p) === white && letterAt(cube, otherOf(p)) === side,
-  )!;
-}
-
-/** The other sticker of the edge at a position. */
-const otherOf = (p: number): number =>
-  STICKERS.findIndex((s, i) => i !== p && s.p.join() === STICKERS[p]!.p.join());
-
-/** An optimal cross (8 moves at most). F and B turns count the same, but a tie goes to the easier faces. */
-export function solveCross(cube: Cube): string[] {
-  const dist = crossDistances();
-  let e = SIDES.map((f) => slotOf.get(crossEdge(cube, f))!);
-  const out: string[] = [];
-  const order = ["D", "R", "L", "U", "F", "B"];
-  const ranked = FACE_MOVES.map((m, i) => ({ m, i })).sort(
-    (a, b) => order.indexOf(a.m[0]!) - order.indexOf(b.m[0]!),
-  );
-  for (let left = dist[crossKey(e)]!; left > 0; left--) {
-    for (const { m, i } of ranked) {
-      const to = e.map((s) => EDGE_TURNS[i]![s]!);
-      if (dist[crossKey(to)] !== left - 1) continue;
-      out.push(m);
-      e = to;
-      break;
-    }
-  }
-  return out;
-}
-
-/** The shortest way to put one more edge of the cross in its place, with the ones there back where they were. */
-export type NextEdge = {
-  /** The other colour of the edge. */
-  color: Letter;
-  /** Which one it is, and how many are done before it. */
-  done: number;
-  step: Step;
-};
-
-const homeOf = (f: Side): number =>
-  slotOf.get(at([NORMAL[f][0], -1, NORMAL[f][2]], "D"))!;
-
-/** The shortest moves that take these edges from where they are to where they go. */
-function bring(from: readonly number[], to: readonly number[]): number[] {
-  const goal = to.join();
-  if (from.join() === goal) return [];
-  const seen = new Set([from.join()]);
-  let level = [{ e: from, moves: [] as number[] }];
-  while (level.length) {
-    const next: typeof level = [];
-    for (const { e, moves } of level)
-      for (let i = 0; i < EDGE_TURNS.length; i++) {
-        const now = e.map((s) => EDGE_TURNS[i]![s]!);
-        const key = now.join();
-        if (seen.has(key)) continue;
-        const all = [...moves, i];
-        if (key === goal) return all;
-        seen.add(key);
-        next.push({ e: now, moves: all });
-      }
-    level = next;
-  }
-  return [];
-}
-
-/**
- * The next edge of the cross to put in, the closest one or the one of that colour. One at a time takes a few more
- * moves than the whole cross at once, but each of them can be told what it is for. Null if the cross is done.
- */
-export function nextEdge(cube: Cube, color?: Letter): NextEdge | null {
-  const spot = (f: Side) => slotOf.get(crossEdge(cube, f))!;
-  const ready = SIDES.filter((f) => spot(f) === homeOf(f));
-  const left = SIDES.filter((f) => !ready.includes(f));
-  const ways = left.map((f) => {
-    const all = [...ready, f];
-    return { f, moves: bring(all.map(spot), all.map(homeOf)) };
-  });
-  const [first] = ways;
-  if (!first) return null;
-  const { f, moves } =
-    ways.find((w) => centerAt(cube, w.f) === color) ??
-    ways.reduce((a, b) => (b.moves.length < a.moves.length ? b : a), first);
-  const name = centerAt(cube, f);
-  return {
-    color: name,
-    done: ready.length,
-    step: {
-      phase: "cross",
-      title: `Arista blanco-${COLOR_NAME[name]}`,
-      why: [edgeNote(cube, f)],
-      moves: moves.map((i) => FACE_MOVES[i]!),
-      start: cube,
-    },
-  };
-}
-
-const WHERE: Record<Letter, string> = {
-  U: "arriba",
-  D: "abajo",
-  F: "adelante",
-  B: "atrás",
-  R: "a la derecha",
-  L: "a la izquierda",
-};
-/** Where an edge of the cross is, which way its white looks and where it goes. */
-function edgeNote(cube: Cube, f: Side): string {
-  const white = crossEdge(cube, f);
-  const [a, b] = [STICKERS[white]!.f, STICKERS[otherOf(white)]!.f];
-  const name = COLOR_NAME[centerAt(cube, f)];
-  // Above or below first: "arriba a la derecha".
-  const place = [a, b]
-    .sort((x, y) => Number("UD".includes(y)) - Number("UD".includes(x)))
-    .map((l) => WHERE[l])
-    .join(" ");
-  const home = `abajo ${WHERE[f]}, con el blanco hacia el piso y el ${name} pegado al centro ${name}`;
-  if (a === "D")
-    return `Está ${place}, con el blanco bien puesto pero en otro costado. Tiene que ir ${home}.`;
-  if (b === f && a === "U")
-    return `Está ${place}, justo sobre su lugar y con el blanco para arriba. Con media vuelta de ese costado baja: queda ${home}.`;
-  return `Está ${place}, con el blanco mirando ${a === "U" ? "para arriba" : a === "F" ? "adelante" : a === "B" ? "atrás" : WHERE[a]}. Tiene que ir ${home}.`;
-}
 
 /* ---------- F2L ---------- */
 

@@ -1,14 +1,17 @@
-import { invert, run, SOLVED, tokens, type Cube } from "./cube";
+import { HELD, invert, run, SOLVED, tokens, type Cube } from "./cube";
 
-export type CaseSet = "f2l" | "oll" | "pll";
+export type CaseSet = "cross" | "f2l" | "oll" | "pll";
 export type Case = {
   id: string;
   set: CaseSet;
-  /** The number of an OLL or an F2L case, the letter of a PLL. */
+  /** The place of an edge of the cross, the number of an OLL or an F2L case, the letter of a PLL. */
   name: string;
   group: string;
   alg: string;
-  /** Of a pair, the algorithm for each place without turning the cube, clockwise from the front right one. */
+  /**
+   * The algorithm for each side of the cube without turning it round, clockwise from above: of an edge of the cross
+   * from the front one, of a pair from the front right one.
+   */
   places?: readonly string[];
   /** Second of the reference video where the case starts. */
   video?: number;
@@ -323,3 +326,6 @@ export const setup = (c: { alg: string }): string[] => invert(tokens(c.alg));
 
 /** The cube the algorithm of a case solves. */
 export const caseStart = (c: { alg: string }): Cube => run(SOLVED, setup(c));
+
+/** The same as it is shown, with green in front. */
+export const heldStart = (alg: string): Cube => run(HELD, setup({ alg }));

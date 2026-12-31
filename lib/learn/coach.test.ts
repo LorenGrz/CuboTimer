@@ -23,7 +23,8 @@ import {
   tokens,
   upright,
 } from "./cube";
-import { solveCfop, solveCross } from "./solve";
+import { solveCross } from "./cross";
+import { solveCfop } from "./solve";
 
 const MIX = "D2 F R2 U' B L2 F' U2 R D' L U B2";
 const start = run(SOLVED, MIX);

@@ -13,7 +13,7 @@ import {
   type Vec,
 } from "../cube";
 import { FRONT, hearNext, nextCoach, type Coach } from "../coach";
-import { solveCross } from "../solve";
+import { solveCross } from "../cross";
 import { Watcher } from "../watcher";
 import { render } from "./scene";
 

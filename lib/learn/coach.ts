@@ -13,7 +13,6 @@ import {
   type Letter,
 } from "./cube";
 import {
-  nextEdge,
   nextPair,
   SLOTS,
   slotSolved,
@@ -22,6 +21,7 @@ import {
   type Step,
   type TopCase,
 } from "./solve";
+import { nextEdge } from "./cross";
 import type { EyeEvent } from "./vision/eye";
 
 /** A list of steps being done, with or without the camera telling where it goes. */

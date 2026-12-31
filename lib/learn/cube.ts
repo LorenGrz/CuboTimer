@@ -140,6 +140,9 @@ export const tokens = (alg: string): string[] =>
 export const run = (cube: Cube, alg: readonly string[] | string): Cube =>
   (typeof alg === "string" ? tokens(alg) : alg).reduce(turn, cube);
 
+/** Yellow up and green in front: how the cube is always shown. */
+export const HELD: Cube = run(SOLVED, "y2");
+
 export const invertMove = (t: string): string =>
   t.endsWith("2") ? t : t.endsWith("'") ? t.slice(0, -1) : `${t}'`;
 
