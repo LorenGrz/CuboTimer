@@ -10,7 +10,13 @@ const FACES: { face: Face; name: string }[] = [
   { face: "L", name: "Izquierda" },
 ];
 
-const MOVES: { move: string; size: number; text: string }[] = [
+const MOVES: {
+  move: string;
+  size: number;
+  text: string;
+  /** The same turn in the letters of a scramble, that has no name for it. */
+  as?: string;
+}[] = [
   {
     move: "R",
     size: 3,
@@ -18,6 +24,12 @@ const MOVES: { move: string; size: number; text: string }[] = [
   },
   { move: "R'", size: 3, text: "Un cuarto de vuelta al revés." },
   { move: "R2", size: 3, text: "Media vuelta." },
+  {
+    move: "M",
+    size: 3,
+    text: "La capa del medio, hacia abajo. Solo en los algoritmos.",
+    as: "Rw' R",
+  },
   { move: "Rw", size: 4, text: "Dos capas juntas. Desde 4x4." },
   { move: "3Rw", size: 6, text: "Tres capas juntas. En 6x6 y 7x7." },
 ];
@@ -48,7 +60,7 @@ export function Notation() {
       </section>
 
       <ul className="flex flex-col">
-        {MOVES.map(({ move, size, text }) => (
+        {MOVES.map(({ move, size, text, as = move }) => (
           <li
             key={move}
             className="grid grid-cols-[4rem_1fr_auto] items-center gap-4 border-t border-veta py-4"
@@ -56,7 +68,7 @@ export function Notation() {
             <span className="font-mono text-2xl">{move}</span>
             <span className="text-sm text-apagado">{text}</span>
             <Net
-              net={apply(solved(size), move)}
+              net={apply(solved(size), as)}
               label={`El cubo después de ${move}`}
               className="w-24"
             />
