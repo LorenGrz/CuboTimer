@@ -1,7 +1,7 @@
 import { LETTERS, STICKERS, type Letter, type Vec } from "../cube";
 import type { Point } from "../draw";
 import { MISS, SIGMA, toLab, usual2, type Frame } from "./color";
-import { matrix, OUTSIDE, SEEN, SIDE, type Pose } from "./pose";
+import { matrix, OUTSIDE, project, SEEN, SIDE, type Pose } from "./pose";
 
 /** A cube in the picture, whichever its colours are: where it is and what each of the 27 stickers in view looks like. */
 export type Fit = {
@@ -110,6 +110,50 @@ const LOWER = SEEN.map((i) =>
   STICKERS[i]!.n[1] || STICKERS[i]!.p[1] === 1 ? 0 : 1,
 );
 
+/** Inside a sticker, away from its edges. */
+const CROSSED = [
+  [0, 0.25],
+  [0.25, 0],
+  [-0.25, 0],
+  [0, -0.25],
+  [0.2, 0.2],
+  [-0.2, -0.2],
+] as const;
+/** How much it has to look like the white side to be it, and to go on being it. */
+const FOUND = 0.6;
+const KEPT = 0.42;
+/** Up, right, down and left of the side in front. */
+const BESIDE = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+] as const;
+/** More dark dots than these are the pattern of something else. */
+const MOST_HOLES = 160;
+
+/** The pose of a side in front, from its middle and the way from a sticker to the next one, right and up. */
+function slanted(at: Point, u: Point, v: Point): Pose {
+  const up = Math.hypot(v.x, v.y);
+  // Up in the picture is less y. Of u: what goes along v and what goes across.
+  const along = (u.x * v.x + u.y * v.y) / up;
+  const across = Math.abs(u.x * v.y - u.y * v.x) / up;
+  const sum = up * up + across * across + along * along;
+  const size = Math.sqrt(
+    (sum + Math.sqrt(Math.max(0, sum * sum - 4 * (up * across) ** 2))) / 2,
+  );
+  const pose = {
+    x: 0,
+    y: 0,
+    size: size * (1 - 1.5 * DEPTH),
+    yaw: Math.acos(Math.min(1, across / size)) * (along > 0 ? -1 : 1),
+    pitch: Math.acos(Math.min(1, up / size)),
+    roll: Math.atan2(-v.x, -v.y),
+  };
+  const middle = project(pose, matrix(pose), 0, 0, 1.5);
+  return { ...pose, x: at.x - middle.x, y: at.y - middle.y };
+}
+
 /** Lays cubes on a picture and says how well they fit, without knowing their colours. */
 export class Fitter {
   private slots: Int32Array;
@@ -118,6 +162,8 @@ export class Fitter {
   private readonly dark: Float32Array;
   /** Pixels that may be white. */
   private readonly pale: Uint8Array;
+  /** The holes found, while they are being looked at. */
+  private readonly holes: Uint8Array;
   private readonly lower = new Float32Array(12);
   private sum = new Float32Array(6);
 
@@ -130,6 +176,7 @@ export class Fitter {
     this.light = new Float32Array(width * height);
     this.dark = new Float32Array(width * height);
     this.pale = new Uint8Array(width * height);
+    this.holes = new Uint8Array(width * height);
   }
 
   /** How many pixels have a strong colour that is not skin, in blocks of four. */
@@ -429,77 +476,181 @@ export class Fitter {
   }
 
   /**
-   * The white side seen straight, which has no colour to look for: four dark holes in a square, with nine flat
-   * white stickers round them. Only to draw it: it says nothing of the rest.
+   * The white side when it is the one in front. It has little or no strong colour to look for, so it is found by
+   * its shape: four dark holes in a square, slanted if the side is, round a white middle, with a plain sticker on
+   * every side of them. What is behind the cube does not matter. Where it was a moment ago less is enough.
    */
-  white(): Pose | null {
-    const { width: W, height: H, light, dark, pale } = this;
-    const holes: Point[] = [];
-    for (let y = 8; y < H - 8; y++)
-      for (let x = 8; x < W - 8; x++) {
+  white(before: Pose | null = null): Fit | null {
+    const { width: W, holes } = this;
+    const list = this.findHoles();
+    let best: { at: Point; u: Point; v: Point; value: number } | null = null;
+    for (const a of list)
+      for (const b of list) {
+        const u = { x: b.x - a.x, y: b.y - a.y };
+        const d = Math.hypot(u.x, u.y);
+        // From left to right, so each square comes once.
+        if (d < 9 || d > 75 || u.x < 0.7 * d) continue;
+        const reach = Math.ceil(1.15 * d);
+        for (const c of list) {
+          const v = { x: c.x - a.x, y: c.y - a.y };
+          if (v.y >= 0 || -v.y > reach) continue;
+          const e = Math.hypot(v.x, v.y);
+          const slant = Math.abs(u.x * v.x + u.y * v.y) / (d * e);
+          if (e < 9 || e < 0.6 * d || d < 0.6 * e || slant > 0.42) continue;
+          const by = Math.max(2, Math.round(0.13 * Math.min(d, e)));
+          const far = this.holeNear(b.x + v.x, b.y + v.y, by);
+          if (!far) continue;
+          const at = {
+            x: a.x + (u.x + v.x) / 2,
+            y: a.y + (u.y + v.y) / 2,
+          };
+          const middle = Math.round(at.y) * W + Math.round(at.x);
+          if (!this.pale[middle] || this.light[middle]! < 80) continue;
+          // The holes of a cube are black; a fold in the clothes is only a shade.
+          const black = [a, b, c, far].map(
+            (h) => this.light[h.y * W + h.x]! / this.light[middle]!,
+          );
+          if (Math.max(...black) > 0.68) continue;
+          const same =
+            before !== null &&
+            Math.hypot(at.x - before.x, at.y - before.y) < 1.2 * before.size &&
+            Math.abs(Math.max(d, e) / before.size - 1) < 0.35;
+          const least = Math.max(best?.value ?? 0, same ? KEPT : FOUND);
+          const plain = this.plain(at, u, v);
+          if (plain <= least) continue;
+          const value = plain * this.smooth(at, u, v);
+          if (value > least) best = { at, u, v, value };
+        }
+      }
+    for (const h of list) holes[h.y * W + h.x] = 0;
+    if (!best) return null;
+    const pose = slanted(best.at, best.u, best.v);
+    return { ...this.fit(pose, 0), score: best.value };
+  }
+
+  /**
+   * The sides next to the one in front that show a little, by the colour of their middle: up, right, down and left.
+   * A side alone does not say which way it leans, so both are tried.
+   */
+  beside(pose: Pose): (Letter | null)[] {
+    const { width: W, height: H, slots, skin } = this;
+    const S = shades();
+    const found = [0, 1, 2, 3].map(() => ({ c: -1, v: 0.6 }));
+    for (const way of [1, -1]) {
+      const p = { ...pose, yaw: way * pose.yaw, pitch: way * pose.pitch };
+      const middle = project(pose, matrix(pose), 0, 0, 1.5);
+      const moved = project(p, matrix(p), 0, 0, 1.5);
+      p.x += middle.x - moved.x;
+      p.y += middle.y - moved.y;
+      const m = matrix(p);
+      BESIDE.forEach(([x, y], k) => {
+        if (m[6] * x + m[7] * y < 0.2) return;
+        const sum = new Float32Array(6);
+        for (const [s, t] of CROSSED) {
+          const q = project(p, m, 1.5 * x + s * y, 1.5 * y + s * x, t);
+          const [px, py] = [Math.round(q.x), Math.round(q.y)];
+          const at = py * W + px;
+          const out = px < 0 || py < 0 || px >= W || py >= H || skin[at];
+          for (let c = 0; c < 6; c++)
+            sum[c]! += out ? MISS : S[slots[at]! + c]!;
+        }
+        const top = Math.max(...sum);
+        const v = 1 - top / CROSSED.length / MISS;
+        if (v > found[k]!.v) found[k] = { c: sum.indexOf(top), v };
+      });
+    }
+    return found.map(({ c }) => LETTERS[c] ?? null);
+  }
+
+  /** How much of what is between those stickers is not darker than them, from 0 to 1: in clothes it is folds. */
+  private smooth(at: Point, u: Point, v: Point): number {
+    const { width: W, height: H, light, dark } = this;
+    const spot = (i: number, j: number) => {
+      const x = Math.round(at.x + i * u.x + j * v.x);
+      const y = Math.round(at.y + i * u.y + j * v.y);
+      return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x;
+    };
+    let good = 0;
+    for (const g of [-0.5, 0.5])
+      for (const c of [-1, 0, 1])
+        for (const e of [c - 0.2, c + 0.2])
+          for (const across of [false, true]) {
+            const [a, b, m] = [g - 0.3, g + 0.3, g].map((k) =>
+              across ? spot(e, k) : spot(k, e),
+            ) as [number, number, number];
+            if (a < 0 || b < 0 || m < 0) continue;
+            if (dark[m]! >= 0.93 * Math.min(light[a]!, light[b]!)) good++;
+          }
+    return good / 24;
+  }
+
+  /** The dark dots with something lighter on their four sides. */
+  private findHoles(): Point[] {
+    const { width: W, height: H, light, dark, pale, holes } = this;
+    const list: Point[] = [];
+    for (let y = 9; y < H - 9; y++)
+      for (let x = 9; x < W - 9; x++) {
         const i = y * W + x;
-        if (light[i]! !== dark[i]! || light[i]! > 150) continue;
-        for (const r of [5, 8]) {
-          let [least, most] = [1e3, 0];
+        if (light[i]! !== dark[i]! || light[i]! > 160) continue;
+        for (const r of [4, 7]) {
+          let [least, white] = [1e3, 0];
           for (const o of [-W - 1, -W + 1, W - 1, W + 1]) {
             const at = i + o * r;
-            const v = pale[at] ? light[at]! : 0;
-            least = Math.min(least, v);
-            most = Math.max(most, v);
+            least = Math.min(least, light[at]!);
+            if (pale[at] && light[at]! > 80) white++;
           }
-          if (least < 90 || most > 1.25 * least || light[i]! > 0.72 * least)
+          // The middle one is white, whichever the rest are.
+          if (!white || light[i]! > 0.78 * least || least - light[i]! < 14)
             continue;
-          if (!holes.some((h) => Math.hypot(h.x - x, h.y - y) < 6))
-            holes.push({ x, y });
+          if (!this.holeNear(x, y, 3)) {
+            holes[i] = 1;
+            list.push({ x, y });
+          }
           break;
         }
-        if (holes.length > 60) return null;
+        if (list.length === MOST_HOLES) return list;
       }
-    const near = (x: number, y: number, by: number) =>
-      holes.find((h) => Math.hypot(h.x - x, h.y - y) < by);
-    for (const a of holes)
-      for (const b of holes) {
-        const [ux, uy] = [b.x - a.x, b.y - a.y];
-        const d = Math.hypot(ux, uy);
-        // From left to right, so each square comes once.
-        if (d < 11 || d > 75 || ux < 0.75 * d) continue;
-        const c = near(a.x - uy, a.y + ux, 0.2 * d);
-        const e = near(b.x - uy, b.y + ux, 0.2 * d);
-        if (!c || !e) continue;
-        const [x, y] = [
-          (a.x + b.x + c.x + e.x) / 4,
-          (a.y + b.y + c.y + e.y) / 4,
-        ];
-        let sum = 0;
-        const all: number[] = [];
-        for (const i of [-1, 0, 1])
-          for (const j of [-1, 0, 1])
-            for (const [s, t] of [
-              [0, 0.25],
-              [0.25, 0],
-              [-0.25, 0],
-              [0, -0.25],
-            ] as const) {
-              const px = Math.round(x + (i + s) * ux - (j + t) * uy);
-              const py = Math.round(y + (i + s) * uy + (j + t) * ux);
-              const at = py * W + px;
-              const ok = px >= 0 && py >= 0 && px < W && py < H && pale[at];
-              all.push(ok ? light[at]! : 0);
-              sum += all.at(-1)! / 36;
-            }
-        // A finger may hide a corner.
-        if (all.filter((v) => Math.abs(v - sum) > 0.22 * sum).length > 5)
-          continue;
-        return {
-          x,
-          y,
-          size: d * (1 - 1.5 * DEPTH),
-          yaw: 0,
-          pitch: 0,
-          roll: -Math.atan2(uy, ux),
-        };
-      }
+    return list;
+  }
+
+  private holeNear(x: number, y: number, by: number): Point | null {
+    const { width: W, height: H, holes } = this;
+    const [cx, cy] = [Math.round(x), Math.round(y)];
+    for (let j = Math.max(0, cy - by); j <= Math.min(H - 1, cy + by); j++)
+      for (let i = Math.max(0, cx - by); i <= Math.min(W - 1, cx + by); i++)
+        if (holes[j * W + i]) return { x: i, y: j };
     return null;
+  }
+
+  /** How much nine stickers there look like that, from 0 to 1, if the one in the middle is white. */
+  private plain(at: Point, u: Point, v: Point): number {
+    const { width: W, height: H, slots, skin, light, sum } = this;
+    const S = shades();
+    let total = 0;
+    for (let k = 0; k < 9; k++) {
+      // The middle first: it is the one that has to be white.
+      const cell = (k + 4) % 9;
+      const [i, j] = [(cell % 3) - 1, ((cell / 3) | 0) - 1];
+      sum.fill(0);
+      let [least, most] = [1e3, 0];
+      for (const [s, t] of CROSSED) {
+        const x = Math.round(at.x + (i + s) * u.x + (j + t) * v.x);
+        const y = Math.round(at.y + (i + s) * u.y + (j + t) * v.y);
+        const p = y * W + x;
+        if (x < 0 || y < 0 || x >= W || y >= H || skin[p]) {
+          for (let c = 0; c < 6; c++) sum[c]! += MISS;
+          continue;
+        }
+        least = Math.min(least, light[p]!);
+        most = Math.max(most, light[p]!);
+        for (let c = 0; c < 6; c++) sum[c]! += S[slots[p]! + c]!;
+      }
+      const top = Math.max(...sum);
+      if (k === 0 && sum[WHITE]! < top) return 0;
+      if (most < 1.4 * least)
+        total += Math.max(0, 1 - top / CROSSED.length / MISS) / 9;
+    }
+    return total;
   }
 
   private fit(pose: Pose, area: number): Fit {

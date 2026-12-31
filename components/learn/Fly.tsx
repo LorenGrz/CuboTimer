@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from "react";
+import { createPortal } from "react-dom";
 import { COLOR } from "@/lib/learn/cube";
 import { WORK } from "@/lib/learn/vision/camera";
 import type { Fresh } from "@/lib/learn/vision/eye";
@@ -61,7 +62,8 @@ export function Fly({ fresh, mirrored }: { fresh: Fresh; mirrored: boolean }) {
       flights.forEach((f) => f.cancel());
     };
   }, []);
-  return (
+  // On the page itself: inside a column that is animated, "fixed" is measured from that column.
+  return createPortal(
     <div
       ref={box}
       aria-hidden
@@ -74,6 +76,7 @@ export function Fly({ fresh, mirrored }: { fresh: Fresh; mirrored: boolean }) {
           className="absolute top-0 left-0 rounded-[18%] opacity-0 shadow-[0_8px_30px_rgba(0,0,0,0.5)]"
         />
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }

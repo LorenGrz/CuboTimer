@@ -19,6 +19,8 @@ export type Scene = {
   palette?: Record<Letter, Vec>;
   /** Without the black frame between stickers. */
   stickerless?: boolean;
+  /** A plain wall or a shirt of that colour behind, instead of the table. */
+  behind?: Vec;
 };
 
 export const RGB: Record<Letter, Vec> = {
@@ -42,11 +44,8 @@ export function render(
     for (let x = 0; x < width; x++) {
       const g = 0.8 + (0.35 * x) / width;
       const w = 10 * Math.sin(x / 9 + y / 31);
-      put(data, (y * width + x) * 4, [
-        (165 + w) * g,
-        (130 + w) * g,
-        (95 + w) * g,
-      ]);
+      const [r, gr, b] = s.behind ?? [165, 130, 95];
+      put(data, (y * width + x) * 4, [(r + w) * g, (gr + w) * g, (b + w) * g]);
     }
   const polys = polygons(
     s.cube,

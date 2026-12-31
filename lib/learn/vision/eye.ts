@@ -9,6 +9,7 @@ import {
   type Vec,
 } from "../cube";
 import type { Point } from "../draw";
+import { settle } from "../facelets";
 import type { Frame } from "./color";
 import { Fitter, type Fit } from "./fit";
 import type { Outline } from "./outline";
@@ -63,8 +64,20 @@ const STEADY = 8;
 const STRANGE = 60;
 /** A fit good enough to say that something is not there. */
 const SURE = 0.66;
-/** Pictures after which where the cube was says nothing. */
-const RECENT = 90;
+/** How much the white side has to face the camera to be the one in front, in all it may. */
+const AHEAD = 0.75;
+/** The middles of the edges of a side, and what is round each side as drawn: up, right, down and left. */
+const EDGES = [1, 5, 7, 3];
+const AROUND_IT: Record<Letter, string> = {
+  U: "BRFL",
+  D: "FRBL",
+  F: "URDL",
+  R: "UBDF",
+  B: "ULDR",
+  L: "UFDB",
+};
+/** A fit good enough to note down the colours of a side. */
+const CLEAR = 0.74;
 /** Pictures without the last layer after which what was read of it is old. */
 const OLD = 240;
 
@@ -93,14 +106,16 @@ export class Eye {
   /** How much more the pairs look done than not, lately. */
   private steady = 0;
   private gone = 0;
-  /** Where the cube was last seen, and when. */
-  private last: { pose: Pose; frame: number } | null = null;
   /** Pictures in a row with another side in front. */
   private turned = 0;
+  /** The white side in front: where, for how many pictures and for how many it is not seen. */
+  private pale: { pose: Pose; seen: number; missed: number } | null = null;
   private drawn: { pose: Pose; side: number } | null = null;
   private believed: Belief | null = null;
   /** The sides seen whole, each as it was last. */
   readonly sides = new Map<Letter, Letter[]>();
+  /** The ones already told as news: seeing them again is not. */
+  private readonly told = new Set<Letter>();
   private taking = { key: "", times: 0 };
   /** The side of the cube the solver has in front, if it can be told. */
   facing: Letter | null = null;
@@ -169,21 +184,26 @@ export class Eye {
   read(img: Frame): Seen {
     this.frame++;
     const events: EyeEvent[] = [];
-    const fit = this.look(img);
-    if (fit) this.think(fit, events);
+    this.fitter.load(img);
+    const white = this.white();
+    const fit = white ?? (this.pale ? null : this.look());
+    // The white side says nothing of the layers: only its own colours are noted down.
+    if (fit && !white) this.think(fit, events);
     else this.stale++;
-    // The white side alone is drawn too, though it says nothing.
-    const pose = fit?.pose ?? (this.frame % 2 ? this.white() : null);
-    if (pose) this.last = { pose, frame: this.frame };
+    // It was seen with no cross, and the cross was done since.
+    if (!this.now && this.crossed && !crossOn(this.sides.get("D")))
+      this.sides.delete("D");
     return {
-      outline: this.draw(pose),
+      outline: this.draw(fit?.pose ?? null),
       events,
-      fresh: fit && this.take(fit),
+      fresh: fit && this.take(fit, white !== null),
     };
   }
 
   /** Notes down the side in front if it is seen whole; the first time it is news. */
-  private take(fit: Fit): Fresh | null {
+  private take(fit: Fit, white: boolean): Fresh | null {
+    // Half on the cube and half on what is behind it, it reads colours that are not there.
+    if (!white && fit.score < CLEAR) return null;
     const m = matrix(fit.pose);
     const side = m[8] > m[6] && m[8] > m[7] ? 2 : m[7] > m[6] ? 1 : 0;
     if (m[6 + side]! < 0.6) return null;
@@ -210,14 +230,30 @@ export class Eye {
       colors.push(LETTERS[odds.indexOf(most)]!);
     }
     const name = colors[4]!;
+    // The white side has its own way to be found.
+    if ((name === "D") !== white) return null;
+    // The other two sides in view, where they are round this one: up, right, down and left.
+    const [right, up, front] = [0, 1, 2].map((s) => middle(fit, s));
+    const beside = white
+      ? this.fitter.beside(fit.pose)
+      : side === 2
+        ? [up, right, null, null]
+        : side === 1
+          ? [null, right, front, null]
+          : [up, null, null, front];
+    this.straighten(name, colors, beside);
     const key = name + colors.join("");
     this.taking = {
       key,
       times: key === this.taking.key ? this.taking.times + 1 : 1,
     };
     if (this.taking.times !== 5) return null;
-    const known = this.sides.has(name);
+    const known = this.told.has(name);
+    this.told.add(name);
     this.sides.set(name, colors);
+    settle(this.sides)?.forEach((c, f) => this.sides.set(f, [...c]));
+    // What was seen of the sides before is of another moment.
+    if (name === "D" && !this.now && !crossOn(colors)) this.round.forget();
     if (known) return null;
     const at = places.map((p) => {
       const q = p.map((v, k) => (k === side ? 1.5 : v)) as unknown as Vec;
@@ -233,19 +269,41 @@ export class Eye {
     };
   }
 
-  /** The white side, if the cube was just there: a shirt or a window with letters may have such a pattern too. */
-  private white(): Pose | null {
-    const { last } = this;
-    if (!last || this.frame - last.frame > RECENT) return null;
-    const pose = this.fitter.white();
-    if (!pose) return null;
-    const k = pose.size / last.pose.size;
-    const far = Math.hypot(pose.x - last.pose.x, pose.y - last.pose.y);
-    return k > 0.6 && k < 1.6 && far < 3 * last.pose.size ? pose : null;
+  /**
+   * Turns what was read of a side as in the drawing, however the cube was held: by a side next to it (up, right, down
+   * and left in the picture). With none in view `settle` finds out.
+   */
+  private straighten(
+    name: Letter,
+    colors: Letter[],
+    beside: readonly (Letter | null | undefined)[],
+  ) {
+    const round = [...AROUND_IT[name]] as Letter[];
+    const k = beside.findIndex((c) => c && round.includes(c));
+    if (k === -1) return;
+    const turned = quarters(colors, (k - round.indexOf(beside[k]!) + 4) % 4);
+    colors.splice(0, 9, ...turned);
   }
 
-  private look(img: Frame): Fit | null {
-    this.fitter.load(img);
+  /** The white side, if it is the one in front. Twice in a row, so a shirt is not taken for it. */
+  private white(): Fit | null {
+    const { pale } = this;
+    const fit = this.fitter.white(pale && pale.seen > 1 ? pale.pose : null);
+    if (fit && matrix(fit.pose)[8] > AHEAD) {
+      const near =
+        pale !== null &&
+        Math.hypot(fit.pose.x - pale.pose.x, fit.pose.y - pale.pose.y) <
+          pale.pose.size;
+      const seen = near ? pale.seen + 1 : 1;
+      this.pale = { pose: fit.pose, seen, missed: 0 };
+      this.pose = null;
+      return seen > 1 ? fit : null;
+    }
+    if (pale && (pale.seen < 2 || ++pale.missed > 3)) this.pale = null;
+    return null;
+  }
+
+  private look(): Fit | null {
     let fit = this.pose && this.fitter.track(this.pose);
     if (this.frame % (fit && fit.score > HERE ? CHECK : SEARCH) === 0) {
       const anew = this.fitter.search();
@@ -392,6 +450,7 @@ export class Eye {
     if (!now) return;
     this.forget();
     this.sides.clear();
+    this.told.clear();
     events.push({ type: "lost" });
   }
 
@@ -533,6 +592,32 @@ export class Eye {
     return out;
   }
 }
+
+const MIDDLES = [0, 1, 2].map((axis) =>
+  SEEN.findIndex((i) => {
+    const { p, n } = STICKERS[i]!;
+    return n[axis] === 1 && p.every((v, k) => v === (k === axis ? 1 : 0));
+  }),
+);
+/** The colour of the middle of a side in view (right, up or front), if it is seen well. */
+const middle = ({ odds }: Fit, side: number): Letter | null => {
+  const at = MIDDLES[side]! * 6;
+  const all = odds.subarray(at, at + 6);
+  const most = Math.max(...all);
+  return most > 0.6 ? LETTERS[all.indexOf(most)]! : null;
+};
+
+/** Nine colours turned that many quarters against the clock. */
+const quarters = (colors: readonly Letter[], n: number): Letter[] => {
+  let out = [...colors];
+  for (let k = 0; k < n; k++)
+    out = [2, 5, 8, 1, 4, 7, 0, 3, 6].map((i) => out[i]!);
+  return out;
+};
+
+/** Whether the white side has its cross, for all that was seen of it. */
+const crossOn = (white: readonly Letter[] | undefined): boolean =>
+  !white || EDGES.every((i) => white[i] === "D");
 
 /** Whether a cube is the one believed in, in all that is known of that one. */
 const alike = (cube: Cube, { cube: seen, whole }: Belief): boolean =>

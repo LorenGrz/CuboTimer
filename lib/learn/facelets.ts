@@ -75,6 +75,65 @@ const PIECES: Piece[] = [];
   }
 }
 
+/** The cells of each piece, by side and place in it. */
+const PLACES = PIECES.map(({ at }) =>
+  at.map((pos) => {
+    const f = LETTERS.find((l) => CELLS[l].includes(pos))!;
+    return { f, i: CELLS[f].indexOf(pos) };
+  }),
+);
+/** Any way of naming a piece, from whichever sticker, to one name: a corner goes round one way only. */
+const NAMES = new Map(
+  PIECES.flatMap(({ id }) =>
+    [...id].map((_, k) => [id.slice(k) + id.slice(0, k), id] as const),
+  ),
+);
+
+/** Whether these sides make a piece there is not, or the same one twice. */
+function clashes(sides: ReadonlyMap<Letter, readonly Letter[]>): boolean {
+  const seen = new Set<string>();
+  for (const place of PLACES) {
+    const all = place.map(({ f, i }) => sides.get(f)?.[i]);
+    if (all.some((c) => !c)) continue;
+    const name = NAMES.get(all.join(""));
+    if (!name || seen.has(name)) return true;
+    seen.add(name);
+  }
+  return false;
+}
+
+/**
+ * Turns the sides so that they are of one cube, as few of them as it takes: one held flat in front of the camera does
+ * not say which way it was up. Null if no way of turning them does, because a layer was turned since.
+ */
+export function settle(
+  sides: ReadonlyMap<Letter, readonly Letter[]>,
+): Map<Letter, readonly Letter[]> | null {
+  const names = [...sides.keys()];
+  let best: Map<Letter, readonly Letter[]> | null = null;
+  let fewest = Infinity;
+  const go = (
+    k: number,
+    now: Map<Letter, readonly Letter[]>,
+    turned: number,
+  ) => {
+    if (turned >= fewest || clashes(now)) return;
+    if (k === names.length) {
+      fewest = turned;
+      best = now;
+      return;
+    }
+    const name = names[k]!;
+    let colors = sides.get(name)!;
+    for (let q = 0; q < 4; q++) {
+      go(k + 1, new Map(now).set(name, colors), turned + (q ? 1 : 0));
+      colors = quarter(colors);
+    }
+  };
+  go(0, new Map(), 0);
+  return best;
+}
+
 export type Problem =
   | { kind: "count"; color: Letter; n: number }
   | { kind: "piece"; positions: number[] }

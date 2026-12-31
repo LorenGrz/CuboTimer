@@ -21,6 +21,10 @@ tells every turn, the front and the back ones too, and shows the case and its al
   a 320x240 frame, so nothing has to be scanned one flat side at a time; the readers then add up what every
   sticker looked like and keep only cubes that can exist. An algorithm under way is followed by which of
   its steps explains the picture.
+- The white side is found by shape and not by colour (`Fitter.white`): four dark holes in a square round a white
+  middle. A search that starts from strong colour gives up on a white side over a white shirt.
+- What was read of a side is turned until it is of one cube with the others (`settle`): held flat in front of
+  the camera it does not say which way it was up. A side is replaced when it is read again, never dropped.
 - Two camera spots: across from the solver (webcam, sees the back) and on their side (a propped phone).
 - The cross is not guided. With it done, one turn of the whole cube is enough to read it, and the pairs, OLL
   and PLL are guided from the side the solver has in front.
