@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   useState,
   type ButtonHTMLAttributes,
@@ -54,6 +55,24 @@ export function Button({
 }
 
 /** A round 44px button holding a line icon drawn in a 24-unit box; `label` is its accessible name. */
+const ICON =
+  "grid size-11 place-items-center rounded-full text-apagado transition hover:bg-veta/50 hover:text-texto active:scale-90";
+
+const Icon = ({ children }: { children: ReactNode }) => (
+  <svg
+    viewBox="0 0 24 24"
+    className="size-6"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.6}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    {children}
+  </svg>
+);
+
 export function IconButton({
   label,
   onClick,
@@ -70,21 +89,29 @@ export function IconButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`grid size-11 place-items-center rounded-full text-apagado transition hover:bg-veta/50 hover:text-texto active:scale-90 ${className}`}
+      className={`${ICON} ${className}`}
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        {children}
-      </svg>
+      <Icon>{children}</Icon>
     </button>
+  );
+}
+
+/** The same button when it goes to another page. */
+export function IconLink({
+  label,
+  href,
+  className = "",
+  children,
+}: {
+  label: string;
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link href={href} aria-label={label} className={`${ICON} ${className}`}>
+      <Icon>{children}</Icon>
+    </Link>
   );
 }
 

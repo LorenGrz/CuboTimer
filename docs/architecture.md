@@ -2,7 +2,7 @@
 
 ## Overview
 
-A static, client-only Next.js page: one timer screen with three sheets (times, settings and the notation guide). State
+A static, client-only Next.js page: one timer screen with two sheets (times and settings), and the learning section behind the book icon. State
 is the settings and one list of solves per cube size, kept in localStorage. A hand-written service
 worker makes it work offline after the first visit (ADR 0009).
 
@@ -15,7 +15,7 @@ worker makes it work offline after the first visit (ADR 0009).
 - `components/` is the UI: `App` owns state and handlers; `useScrambles` reads the scramble queue;
   the others take props.
 - `lib/learn/` + `components/learn/` are the learning section (`/aprender`), apart from the timer: they
-  share only `ui.tsx`, the theme setting and the scrambler.
+  share only `ui.tsx`, `Net`, the theme setting and the scrambler.
 - `app/` only wires the page and fonts.
 
 ## Data model

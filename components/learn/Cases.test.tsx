@@ -60,6 +60,14 @@ describe("Study", () => {
     );
   });
 
+  it("should show how to read the moves when the topic is the notation", () => {
+    study("notacion");
+    expect(
+      screen.getByRole("img", { name: "El cubo después de R'" }),
+    ).toBeDefined();
+    expect(screen.queryByText(/^Sabés/)).toBeNull();
+  });
+
   it("should go to the phase that is picked", () => {
     study();
     fireEvent.click(screen.getByRole("radio", { name: "PLL" }));

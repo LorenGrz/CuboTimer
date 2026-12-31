@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Case } from "@/lib/learn/cases";
 import {
@@ -13,7 +12,14 @@ import { Watcher } from "@/lib/learn/watcher";
 import { registerServiceWorker } from "@/lib/install";
 import { load } from "@/lib/storage";
 import { keepAwake } from "@/lib/wake";
-import { Button, Field, IconButton, Segmented, Sheet } from "@/components/ui";
+import {
+  Button,
+  Field,
+  IconButton,
+  IconLink,
+  Segmented,
+  Sheet,
+} from "@/components/ui";
 import { Camera } from "./Camera";
 import { Study } from "./Cases";
 import { Guide } from "./Guide";
@@ -67,24 +73,10 @@ export function LearnApp() {
     <WatcherProvider value={watcher}>
       <div className="mx-auto flex min-h-dvh max-w-app flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:h-dvh lg:px-8">
         <header className="mb-3 flex h-12 shrink-0 items-center justify-between gap-1">
-          <Link
-            href="/"
-            aria-label="Volver al timer"
-            className="-ml-2 grid size-11 place-items-center rounded-full text-apagado transition hover:bg-veta/50 hover:text-texto active:scale-90"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="size-6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              aria-hidden
-            >
-              <circle cx="12" cy="13.5" r="7.5" />
-              <path d="M12 13.5V9.5M10 3h4" />
-            </svg>
-          </Link>
+          <IconLink label="Volver al timer" href="/" className="-ml-2">
+            <circle cx="12" cy="13.5" r="7.5" />
+            <path d="M12 13.5V9.5M10 3h4" />
+          </IconLink>
           <div className="w-full max-w-72">
             <Segmented
               label="Sección"

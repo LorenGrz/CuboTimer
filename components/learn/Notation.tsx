@@ -1,5 +1,5 @@
 import { apply, solved, type Face } from "@/lib/cube";
-import { Net } from "./Net";
+import { Net } from "@/components/Net";
 
 const FACES: { face: Face; name: string }[] = [
   { face: "U", name: "Arriba" },
@@ -22,10 +22,10 @@ const MOVES: { move: string; size: number; text: string }[] = [
   { move: "3Rw", size: 6, text: "Tres capas juntas. En 6x6 y 7x7." },
 ];
 
-/** How to read a scramble: the six faces, then each kind of move drawn on the cross it leaves. */
+/** How to read a scramble or an algorithm: the six faces, then each kind of move drawn on the cross it leaves. */
 export function Notation() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex max-w-xl flex-col gap-8">
       <section className="flex flex-col gap-4">
         <ul className="grid grid-cols-2 gap-x-6 gap-y-3">
           {FACES.map(({ face, name }) => (
@@ -40,7 +40,11 @@ export function Notation() {
             </li>
           ))}
         </ul>
-        <p className="text-sm text-apagado">Blanco arriba y verde de frente.</p>
+        <p className="text-sm leading-relaxed text-apagado">
+          Para mezclar, blanco arriba y verde de frente. Para armar, amarillo
+          arriba y verde de frente: las letras son los mismos lados, con otros
+          colores.
+        </p>
       </section>
 
       <ul className="flex flex-col">

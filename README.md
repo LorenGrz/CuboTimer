@@ -11,15 +11,15 @@ Live: https://lorengrz.github.io/CuboTimer/
 - Hold space (or the screen): everything else fades, the number and the two hands grow red, then
   green when you can let go. Running, only the number stays; stopping brings the rest back.
 - WCA scrambles for 2x2 to 7x7 (random-state for 2x2 to 4x4, from cubing.js) (tap one for another), with the scrambled
-  cube shown as a cross, and a notation guide behind the book icon.
+  cube shown as a cross.
 - Single, ao5, ao12 and ao100 (current and best), mean and count, one list per cube; +2, DNF or
   delete per solve.
 - Optional WCA inspection (15 s, warnings at 8 and 12 s, +2 and DNF), hold time, hidden running
   time, dark/light/system theme, 2 or 3 decimals, sound and vibration.
 
-- **Aprender** (`/aprender`): Fridrich (CFOP) with the camera. **Practicar**: show the
+- **Aprender** (`/aprender`, the book icon): Fridrich (CFOP) with the camera. **Practicar**: show the
   six sides and it guides the cross, the F2L pairs, OLL and PLL with green in front, following every turn.
-  **Estudiar**: the 23 cross, 41 F2L, 57 OLL and 21 PLL cases, the same ones a solve is guided with, to play
+  **Estudiar**: how to read the moves, and the 23 cross, 41 F2L, 57 OLL and 21 PLL cases, the same ones a solve is guided with, to play
   on a cube and practise from memory. The picture never leaves the device.
 
 ## Stack

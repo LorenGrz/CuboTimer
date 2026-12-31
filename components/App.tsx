@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   useEffect,
   useEffectEvent,
@@ -23,13 +22,12 @@ import { keepAwake } from "@/lib/wake";
 import { Clock } from "./Clock";
 import { Hands } from "./Hands";
 import { Net } from "./Net";
-import { Notation } from "./Notation";
 import { Settings } from "./Settings";
 import { useScrambles } from "./useScrambles";
 import { SolveActions, StatsSummary, StatsTable, TimesList } from "./Times";
-import { arrowKeys, IconButton, Sheet } from "./ui";
+import { arrowKeys, IconButton, IconLink, Sheet } from "./ui";
 
-type Panel = "none" | "times" | "settings" | "notation";
+type Panel = "none" | "times" | "settings";
 
 // The scramble gets smaller as the cube grows, so 100 moves still fit; smaller again at lg, where
 // the stats and the cube columns beside it leave the narrowest middle.
@@ -241,22 +239,13 @@ export function App() {
 
         <main className="@container flex min-w-0 flex-1 flex-col">
           <header className="chrome chrome-up flex h-12 shrink-0 items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
-            <div className="flex">
-              <IconButton
-                label="Cómo leer el scramble"
-                onClick={() => setPanel("notation")}
-                className="-ml-2"
-              >
-                <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H19" />
-              </IconButton>
-              {/* On a phone the cube sizes fill the row: the way in is at the bottom. */}
-              <Link
-                href="/aprender"
-                className="hidden h-11 place-items-center rounded-full px-3 text-sm text-apagado transition hover:text-texto lg:grid"
-              >
-                Aprender
-              </Link>
-            </div>
+            <IconLink
+              label="Aprender"
+              href="/aprender"
+              className="-ml-2 lg:justify-self-start"
+            >
+              <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H19" />
+            </IconLink>
             <div
               role="radiogroup"
               aria-label="Cubo"
@@ -351,13 +340,7 @@ export function App() {
           </footer>
           {/* Bottom right of the screen: last line on a phone, the screen corner on desktop (its bottom matches
           the container's bottom padding). */}
-          <div className="chrome flex items-end justify-between lg:absolute lg:right-8 lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))]">
-            <Link
-              href="/aprender"
-              className="-ml-2 grid h-11 place-items-center px-2 text-sm text-apagado lg:hidden"
-            >
-              Aprender Fridrich
-            </Link>
+          <div className="chrome lg:absolute lg:right-8 lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))]">
             <p className="pt-3 text-right text-[10px] tracking-wide text-apagado lg:pt-0">
               by LorenGrz
             </p>
@@ -374,13 +357,6 @@ export function App() {
           <StatsTable solves={solves} decimals={settings.decimals} />
           {list}
         </div>
-      </Sheet>
-      <Sheet
-        open={panel === "notation"}
-        onClose={closeIf("notation")}
-        title="Notación"
-      >
-        <Notation />
       </Sheet>
       <Sheet
         open={panel === "settings"}

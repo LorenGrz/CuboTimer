@@ -51,9 +51,9 @@ number while it runs, and everything back on stop, all animated.
   hands (`--stack`) grows with the height the same way, from 20px to 32px. The +2, DNF and delete chips
   shown under the hands right after a solve are `--chips` tall: 44px on phones, on desktop 6dvh between
   44px and 56px with bigger type.
-- Times, settings and the notation guide open as bottom sheets (native `<dialog>`, from
-  AnotadorTruco); the guide sits behind a book icon on the left of the header, as the rulebook does
-  in AnotadorTruco, and draws each move on the same cross. Tapping the scramble draws a new one (no
+- Times and settings open as bottom sheets (native `<dialog>`, from AnotadorTruco). The book icon on the
+  left of the header goes to the learning section (ADR 0013), where the notation guide is a topic of
+  "Estudiar" and draws each move on the same cross. Tapping the scramble draws a new one (no
   extra button).
 - Sticker rects are outlined with `--sticker-line` so white reads on the light theme.
 - Inspection warns without sound too: the countdown turns orange at 8 s and red at 12 s.
