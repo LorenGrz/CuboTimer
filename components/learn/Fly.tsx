@@ -7,10 +7,12 @@ import type { Fresh } from "@/lib/learn/vision/eye";
 export const CAMERA_ID = "camara";
 
 /** The nine stickers of a side leave the cube in the camera and land on the drawing, one after another. */
-export function Fly({ fresh, mirrored }: { fresh: Fresh; mirrored: boolean }) {
+export function Fly({ fresh }: { fresh: Fresh }) {
   const box = useRef<HTMLDivElement>(null);
   const start = useEffectEvent(() => {
-    const camera = document.getElementById(CAMERA_ID)?.getBoundingClientRect();
+    const view = document.getElementById(CAMERA_ID);
+    const mirrored = view?.dataset.mirrored === "true";
+    const camera = view?.getBoundingClientRect();
     if (
       !camera ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches

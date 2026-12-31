@@ -13,6 +13,7 @@ import {
   type Letter,
 } from "./cube";
 import {
+  nextEdge,
   nextPair,
   SLOTS,
   slotSolved,
@@ -38,9 +39,14 @@ export type Coach = {
   turns: number;
   /** The pair being done, by its colours. */
   pair?: readonly [Letter, Letter];
+  /** The edge of the cross being done, by its other colour. */
+  edge?: Letter;
   /** Times it went back. */
   mistakes: number;
 };
+
+/** The side in front, in the drawings and in the moves: green, as on the timer. */
+export const FRONT: Letter = "B";
 
 let last = 0;
 
@@ -151,53 +157,69 @@ export function topCoach(cube: Cube, front?: Letter | null): Coach | null {
   );
   if (!best) return null;
   const { before, start, step } = best;
-  if (!before.length) return newCoach(start, [step]);
-  const first = run(start, invert(before));
-  return newCoach(first, [
-    {
-      phase: step.phase,
-      title: "Poner el caso como en el dibujo",
-      why: [],
-      moves: before,
-      start: first,
-    },
-    step,
-  ]);
+  return asDrawn(run(start, invert(before)), before, step);
 }
+/** A case with the turn of the top that puts it as drawn, if any, as a step of its own. */
+const asDrawn = (start: Cube, before: readonly string[], step: Step): Coach =>
+  newCoach(start, [
+    ...(before.length
+      ? [
+          {
+            phase: step.phase,
+            title: "Poner el caso como en el dibujo",
+            why: [],
+            moves: [...before],
+            start,
+          },
+        ]
+      : []),
+    { ...step, start: run(start, before) },
+  ]);
 const turns = ({ before }: TopCase) =>
   before.reduce((n, m) => n + (amount(m) === 2 ? 2 : 1), 0);
 
 /**
- * What comes next with that side in front: the pair to put in, or the case of the last layer. The pair is the one of
- * `like` if it is still to be done. Null with no cross, or if there is nothing left.
+ * What comes next, with that side in front all the time: an edge of the cross, a pair or the case of the last layer.
+ * The cube is never turned round: at most the top is, before a case. The pair or the edge is the one of `like` if it
+ * is still to be done. Null if there is nothing left.
  */
 export function nextCoach(
   cube: Cube,
-  front: Letter | null,
+  front: Letter,
   like?: Coach,
 ): Coach | null {
   if (hasF2L(cube)) return topCoach(cube, front);
-  const held =
-    [[], ["y"], ["y2"], ["y'"]]
-      .map((y) => run(cube, y))
-      .find((c) => centerAt(c, "F") === front) ?? cube;
-  const next = nextPair(held, like?.pair);
-  return next && { ...newCoach(held, next.steps), pair: next.colors };
+  const held = [[], ["y"], ["y2"], ["y'"]]
+    .map((y) => run(cube, y))
+    .find((c) => centerAt(c, "F") === front)!;
+  // Half way through a pair the cross is open too, but that is not going back to it.
+  const pair = hasCross(cube) || like?.pair ? nextPair(held, like?.pair) : null;
+  if (pair) {
+    // One thing at a time: a piece taken out is seen before going on.
+    const step = pair.steps[0]!;
+    const n = step.case && step.moves[0]![0] === "U" ? 1 : 0;
+    const moves = step.moves.slice(n);
+    return {
+      ...asDrawn(held, step.moves.slice(0, n), { ...step, moves }),
+      pair: pair.colors,
+    };
+  }
+  const edge = nextEdge(held, like?.edge);
+  return edge && { ...newCoach(held, [edge.step]), edge: edge.color };
 }
 
 /** Whether its algorithm was started: until then it can still be done from another side. */
 export const started = (c: Coach): boolean =>
-  c.done > (c.pair ? 0 : c.plan.length - c.steps.at(-1)!.moves.length);
+  c.done > c.plan.length - c.steps.at(-1)!.moves.length;
 
 /**
  * What the camera heard while a pair or the case of a last layer is done. The next one comes by itself when one
- * ends. Null if there is nothing to tell of the cube that was read. `front` is the side the solver has in front now, if it is known.
+ * ends. Null if there is nothing to tell of the cube that was read.
  */
 export function hearNext(
   c: Coach,
   events: readonly EyeEvent[],
   now: number,
-  front: Letter | null = null,
 ): Coach | null {
   let next = c;
   for (const e of events) {
@@ -205,7 +227,7 @@ export function hearNext(
       const to = spotOf(next, e.cube);
       if (to !== null) next = advance(next, to, now);
       else {
-        const side = front ?? centerAt(next.start, "F");
+        const side = centerAt(next.start, "F");
         const other = nextCoach(e.cube, side, next);
         if (!other) return null;
         next = keep(next, other);

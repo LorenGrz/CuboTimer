@@ -37,7 +37,7 @@ const LIBRARY = [
  */
 export function LearnApp() {
   const [learn, setLearn] = useState<Learn>(loadLearn);
-  const [watcher] = useState(() => new Watcher(learn.view));
+  const [watcher] = useState(() => new Watcher());
   const [settings, setSettings] = useState(false);
   const [section, item] = useHash();
   const tab = LIBRARY.find((t) => t.id === section)?.id ?? "aprender";
@@ -115,7 +115,7 @@ export function LearnApp() {
               <>
                 <Bar />
                 <div className="flex min-h-0 flex-1 flex-col">
-                  <Solver mirrored={learn.view === "facing"} />
+                  <Solver />
                 </div>
               </>
             )}

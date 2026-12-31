@@ -183,23 +183,14 @@ function Detail({
 export function Player({ alg }: { alg: string }) {
   const moves = tokens(alg);
   const [done, setDone] = useState(0);
-  const [last, setLast] = useState<string>();
   const start = caseStart({ alg });
-  const go = (n: number) => {
-    setLast(n === done + 1 ? moves[done] : undefined);
-    setDone(n);
-  };
   const next = moves[done];
   return (
     <div className="flex flex-col gap-4">
       <div className="mx-auto w-full max-w-64">
-        <Cube3D
-          cube={run(start, moves.slice(0, done))}
-          last={last}
-          next={next}
-        />
+        <Cube3D cube={run(start, moves.slice(0, done))} next={next} />
       </div>
-      <Moves moves={moves} done={done} live onJump={go} />
+      <Moves moves={moves} done={done} live onJump={setDone} />
       <p aria-live="polite" className="min-h-6">
         {next ? (
           <>
@@ -214,14 +205,14 @@ export function Player({ alg }: { alg: string }) {
           variant="quiet"
           className="disabled:opacity-40"
           disabled={!done}
-          onClick={() => go(0)}
+          onClick={() => setDone(0)}
         >
           Al inicio
         </Button>
         <Button
           className="flex-1 disabled:opacity-40"
           disabled={!next}
-          onClick={() => go(done + 1)}
+          onClick={() => setDone(done + 1)}
         >
           Siguiente giro
         </Button>

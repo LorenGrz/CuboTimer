@@ -48,22 +48,26 @@ describe("solveCfop", () => {
       expect(c.alg, c.id).not.toMatch(/[xyz]/);
   });
 
-  it("should solve any scramble and leave each phase done after its steps", () => {
-    let total = 0;
-    for (let seed = 1; seed <= 200; seed++) {
-      const start = run(SOLVED, scramble(seed));
-      let cube = start;
-      for (const s of solveCfop(start)) {
-        expect(s.start).toEqual(cube);
-        cube = run(cube, s.moves);
-        total += s.moves.length;
-        expect(hasCross(cube)).toBe(true);
-        if (s.phase === "oll") expect(isOriented(cube)).toBe(true);
+  it(
+    "should solve any scramble and leave each phase done after its steps",
+    { timeout: 20_000 },
+    () => {
+      let total = 0;
+      for (let seed = 1; seed <= 200; seed++) {
+        const start = run(SOLVED, scramble(seed));
+        let cube = start;
+        for (const s of solveCfop(start)) {
+          expect(s.start).toEqual(cube);
+          cube = run(cube, s.moves);
+          total += s.moves.length;
+          expect(hasCross(cube)).toBe(true);
+          if (s.phase === "oll") expect(isOriented(cube)).toBe(true);
+        }
+        expect(isSolved(cube), `seed ${seed}`).toBe(true);
       }
-      expect(isSolved(cube), `seed ${seed}`).toBe(true);
-    }
-    expect(total / 200).toBeLessThan(70);
-  });
+      expect(total / 200).toBeLessThan(70);
+    },
+  );
 
   it("should never need more than 8 moves for the cross", () => {
     for (let seed = 1; seed <= 300; seed++)

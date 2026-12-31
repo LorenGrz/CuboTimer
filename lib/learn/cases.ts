@@ -8,6 +8,8 @@ export type Case = {
   name: string;
   group: string;
   alg: string;
+  /** Of a pair, the algorithm for each place without turning the cube, clockwise from the front right one. */
+  places?: readonly string[];
   /** Second of the reference video where the case starts. */
   video?: number;
 };

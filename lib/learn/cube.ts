@@ -232,3 +232,11 @@ export function randomMoves(n = 20): string[] {
   }
   return out;
 }
+
+/** Moves told with a place at the front right, for the one `k` places on (clockwise from above) without going to it. */
+export const fromPlace = (moves: readonly string[], k: number): string[] =>
+  moves.map((m) => {
+    const ring = "FRBL";
+    const i = ring.indexOf(m[0]!);
+    return i === -1 ? m : ring[(i + k) % 4]! + m.slice(1);
+  });

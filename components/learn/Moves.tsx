@@ -18,7 +18,7 @@ export function Moves({
 }) {
   return (
     <ol
-      className={`flex flex-wrap font-mono ${big ? "gap-2" : "gap-1.5"}`}
+      className={`flex flex-wrap font-mono ${big ? "gap-2.5" : "gap-1.5"}`}
       aria-label="Algoritmo"
     >
       {moves.map((m, i) => {
@@ -36,7 +36,7 @@ export function Moves({
               disabled={!onJump}
               title={explainMove(m)}
               onClick={() => onJump?.(i + 1)}
-              className={`grid place-items-center rounded-xl transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 ${big ? "h-14 min-w-14 px-3 text-2xl" : "h-11 min-w-11 px-2 text-lg"} ${look}`}
+              className={`grid place-items-center rounded-xl transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 ${big ? "h-16 min-w-16 px-3 text-3xl font-semibold" : "h-11 min-w-11 px-2 text-lg"} ${look}`}
             >
               {m}
             </button>
