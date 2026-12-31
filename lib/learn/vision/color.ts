@@ -77,3 +77,15 @@ export const usual2 = (lab: Lab, l: Letter): number =>
 export const SIGMA = 16;
 /** A pixel that is no sticker (a finger, the table) costs this much for every colour, never more. */
 export const MISS = Math.log(0.03);
+
+/** The picture the other way round. */
+export function reflect({ data, width, height }: Frame): Frame {
+  const to = new Uint32Array(
+    new Uint8ClampedArray(data).buffer,
+    0,
+    width * height,
+  );
+  for (let y = 0; y < height; y++)
+    to.subarray(y * width, (y + 1) * width).reverse();
+  return { data: new Uint8ClampedArray(to.buffer), width, height };
+}

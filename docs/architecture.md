@@ -23,17 +23,18 @@ worker makes it work offline after the first visit (ADR 0009).
 `Saved = { settings: Settings; solves: Record<2..7, Solve[]> }` in `lib/storage.ts`, key
 `cubotimer:v1`. `Solve = { ms, penalty: "none" | "+2" | "dnf", at, scramble }`, oldest first.
 
-`Learn = { view, camera, perDay, cards }` in `lib/learn/progress.ts`, key `cubotimer:learn:v1`; a card is
+`Learn = { view, perDay, cards }` in `lib/learn/progress.ts`, key `cubotimer:learn:v1`; a card is
 `{ box, due, first, best }` per case.
 
 ## Key flows
 
 - Guided solve (`/aprender`): `Camera` feeds frames to `Watcher`, which holds the live state (cube, phase,
-  the side towards the solver); `nextCoach` picks the next pair or last layer case for that side, always
-  with turns of the top and never of the whole cube; `hearNext` moves it with the camera's events. The
-  cross is the solver's own: the guide starts when `WholeReader` has seen the four sides once.
+  what was seen of each side, how much is read, the time since the first turn); `nextCoach` picks the next edge
+  of the cross, pair or last layer case, always with green in front; `hearNext` moves it with the camera's
+  events. `Solver` always draws the same screen: 3D cube, flat drawing, moves, and what is being done and why.
 - Seeing the cube: `Fitter` fits a 3D cube of unknown colours to the picture and gives the odds of every
-  sticker in view. `Eye` hands that to the reader for the stage: `WholeReader` (whole cube, cross done),
+  sticker in view, and `Place` keeps it from jumping to a sticker or a shirt while hands hide the cube. `Eye` notes down each side seen whole (six of them are a cube) and hands
+  the rest to the reader for the stage: `WholeReader` (whole cube, cross done),
   `TopReader` (last layer, only arrangements that exist), `Plan` (which step of a known algorithm explains
   the picture) and `Loose` (a turn or two nobody asked for). A case changes only when the picture no longer
   fits the current one for a while; much longer half way in an algorithm.

@@ -67,6 +67,16 @@ export class Plan {
     return this.states;
   }
 
+  /** Half way in the algorithm: the turns of the top before and after it can be done in any way. */
+  get busy(): boolean {
+    const turned = (moves: readonly string[]) =>
+      moves.some((m) => m[0] !== "U");
+    return (
+      turned(this.moves.slice(0, this.done)) &&
+      turned(this.moves.slice(this.done))
+    );
+  }
+
   jump(done: number) {
     this.done = Math.max(0, Math.min(this.moves.length, done));
     this.evidence = this.states.map(() => 0);

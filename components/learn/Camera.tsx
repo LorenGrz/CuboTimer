@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { SOLVED } from "@/lib/learn/cube";
 import type { Point } from "@/lib/learn/draw";
 import {
+  looksBack,
   openCamera,
   SLOW_MS,
   SLOW_TEXT,
@@ -44,7 +45,9 @@ export function Camera({ view, id }: { view: View; id: string }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
-  const mirrored = view === "facing";
+  const { reflected } = useLive();
+  // As in a mirror whenever it looks at the solver, whatever the settings say.
+  const [mirrored, setMirrored] = useState(true);
 
   const look = useEffectEvent((img: Frame) => {
     const { outline } = watcher.read(img);
@@ -108,6 +111,7 @@ export function Camera({ view, id }: { view: View; id: string }) {
           return;
         }
         stream = s;
+        setMirrored(looksBack(s));
         v.srcObject = s;
         await v.play().catch(() => {
           // Interrupted by a quick close: nothing to show.
@@ -134,22 +138,22 @@ export function Camera({ view, id }: { view: View; id: string }) {
         }}
       />
     );
-  const mirror = mirrored ? "-scale-x-100" : "";
   return (
     <div
       id={id}
+      data-mirrored={mirrored}
       className="relative aspect-4/3 w-full overflow-hidden rounded-3xl bg-mesa lg:aspect-auto lg:h-full"
     >
       <video
         ref={video}
         muted
         playsInline
-        className={`absolute inset-0 size-full object-cover ${mirror}`}
+        className={`absolute inset-0 size-full object-cover ${mirrored === reflected ? "" : "-scale-x-100"}`}
       />
       <canvas
         ref={overlay}
         aria-hidden
-        className={`absolute inset-0 size-full object-cover ${mirror}`}
+        className={`absolute inset-0 size-full object-cover ${mirrored ? "-scale-x-100" : ""}`}
       />
       <p
         role="status"

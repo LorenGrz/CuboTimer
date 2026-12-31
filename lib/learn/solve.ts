@@ -22,7 +22,7 @@ import {
   type Vec,
 } from "./cube";
 import { caseName, recognize } from "./explain";
-import { f2lCaseOf, pairAlg, type PairSpot } from "./f2l";
+import { f2lCaseOf, type PairSpot } from "./f2l";
 
 export type Phase = "setup" | "cross" | "f2l" | "oll" | "pll";
 export type Step = {
@@ -116,6 +116,98 @@ export function solveCross(cube: Cube): string[] {
   return out;
 }
 
+/** The shortest way to put one more edge of the cross in its place, with the ones there back where they were. */
+export type NextEdge = {
+  /** The other colour of the edge. */
+  color: Letter;
+  /** Which one it is, and how many are done before it. */
+  done: number;
+  step: Step;
+};
+
+const homeOf = (f: Side): number =>
+  slotOf.get(at([NORMAL[f][0], -1, NORMAL[f][2]], "D"))!;
+
+/** The shortest moves that take these edges from where they are to where they go. */
+function bring(from: readonly number[], to: readonly number[]): number[] {
+  const goal = to.join();
+  if (from.join() === goal) return [];
+  const seen = new Set([from.join()]);
+  let level = [{ e: from, moves: [] as number[] }];
+  while (level.length) {
+    const next: typeof level = [];
+    for (const { e, moves } of level)
+      for (let i = 0; i < EDGE_TURNS.length; i++) {
+        const now = e.map((s) => EDGE_TURNS[i]![s]!);
+        const key = now.join();
+        if (seen.has(key)) continue;
+        const all = [...moves, i];
+        if (key === goal) return all;
+        seen.add(key);
+        next.push({ e: now, moves: all });
+      }
+    level = next;
+  }
+  return [];
+}
+
+/**
+ * The next edge of the cross to put in, the closest one or the one of that colour. One at a time takes a few more
+ * moves than the whole cross at once, but each of them can be told what it is for. Null if the cross is done.
+ */
+export function nextEdge(cube: Cube, color?: Letter): NextEdge | null {
+  const spot = (f: Side) => slotOf.get(crossEdge(cube, f))!;
+  const ready = SIDES.filter((f) => spot(f) === homeOf(f));
+  const left = SIDES.filter((f) => !ready.includes(f));
+  const ways = left.map((f) => {
+    const all = [...ready, f];
+    return { f, moves: bring(all.map(spot), all.map(homeOf)) };
+  });
+  const [first] = ways;
+  if (!first) return null;
+  const { f, moves } =
+    ways.find((w) => centerAt(cube, w.f) === color) ??
+    ways.reduce((a, b) => (b.moves.length < a.moves.length ? b : a), first);
+  const name = centerAt(cube, f);
+  return {
+    color: name,
+    done: ready.length,
+    step: {
+      phase: "cross",
+      title: `Arista blanco-${COLOR_NAME[name]}`,
+      why: [edgeNote(cube, f)],
+      moves: moves.map((i) => FACE_MOVES[i]!),
+      start: cube,
+    },
+  };
+}
+
+const WHERE: Record<Letter, string> = {
+  U: "arriba",
+  D: "abajo",
+  F: "adelante",
+  B: "atrás",
+  R: "a la derecha",
+  L: "a la izquierda",
+};
+/** Where an edge of the cross is, which way its white looks and where it goes. */
+function edgeNote(cube: Cube, f: Side): string {
+  const white = crossEdge(cube, f);
+  const [a, b] = [STICKERS[white]!.f, STICKERS[otherOf(white)]!.f];
+  const name = COLOR_NAME[centerAt(cube, f)];
+  // Above or below first: "arriba a la derecha".
+  const place = [a, b]
+    .sort((x, y) => Number("UD".includes(y)) - Number("UD".includes(x)))
+    .map((l) => WHERE[l])
+    .join(" ");
+  const home = `abajo ${WHERE[f]}, con el blanco hacia el piso y el ${name} pegado al centro ${name}`;
+  if (a === "D")
+    return `Está ${place}, con el blanco bien puesto pero en otro costado. Tiene que ir ${home}.`;
+  if (b === f && a === "U")
+    return `Está ${place}, justo sobre su lugar y con el blanco para arriba. Con media vuelta de ese costado baja: queda ${home}.`;
+  return `Está ${place}, con el blanco mirando ${a === "U" ? "para arriba" : a === "F" ? "adelante" : a === "B" ? "atrás" : WHERE[a]}. Tiene que ir ${home}.`;
+}
+
 /* ---------- F2L ---------- */
 
 export const SLOTS: readonly (readonly [Side, Side])[] = [
@@ -158,7 +250,7 @@ export const slotSolved = (cube: Cube, [a, b]: readonly [Side, Side]) => {
 export const pairsDone = (cube: Cube): number =>
   SLOTS.filter((s) => slotSolved(cube, s)).length;
 
-/** The turn of the whole cube that brings slot k (counted from the front right, clockwise from above) to the front right. */
+/** The turn of the whole cube that brings slot k (counted from the front right, clockwise from above) to the front right: to look at it, never to be done. */
 const TO_FRONT: readonly string[][] = [[], ["y"], ["y2"], ["y'"]];
 
 /** Which slot (index in SLOTS) a low piece sits in, or -1 in the top layer. */
@@ -184,7 +276,10 @@ const pairName = (a: Letter, b: Letter) => `${COLOR_NAME[a]}-${COLOR_NAME[b]}`;
 
 type PairPlan = { steps: Step[]; end: Cube; cost: number };
 
-/** Solves the pair of slot `k`: pull a stuck piece out, bring the slot to the front, use its case. */
+/** The way out of each place that leaves the rest alone, with the side faces only. */
+const OUT = ["R U R'", "R' U R", "L U L'", "L' U L"];
+
+/** Solves the pair of slot `k` without turning the cube: pull the stuck pieces out and use its case. */
 function planPair(start: Cube, k: number): PairPlan {
   const [a, b] = SLOTS[k]!;
   const front = centerAt(start, a);
@@ -192,77 +287,51 @@ function planPair(start: Cube, k: number): PairPlan {
   const name = pairName(front, right);
   let cube = start;
   const steps: Step[] = [];
-  const target = () =>
-    SLOTS.findIndex(
-      ([f, r]) => centerAt(cube, f) === front && centerAt(cube, r) === right,
-    );
   for (;;) {
     const spot = findPair(cube, front, right);
-    const own = target();
     const stuck = [spot.corner, spot.edge].find((i) => {
       const s = slotIndex(i);
-      return s !== -1 && s !== own;
+      return s !== -1 && s !== k;
     });
     if (stuck === undefined) break;
-    const moves = [...TO_FRONT[slotIndex(stuck)]!, "R", "U", "R'"];
+    const out = OUT[slotIndex(stuck)]!;
+    const moves = tokens(out);
     steps.push({
       phase: "f2l",
       title: `Sacar una pieza de la pareja ${name}`,
       why: [
         `La ${stuck === spot.corner ? "esquina" : "arista"} ${name} está metida en otro lugar (${where(stuck)}).`,
-        "Llevá ese lugar adelante a la derecha y sacala con R U R'. Ese lugar no estaba resuelto, así que no rompés nada.",
+        `Sacala con ${out}. Ese lugar no estaba resuelto, así que no rompés nada.`,
       ],
       moves,
       start: cube,
     });
     cube = run(cube, moves);
   }
-  const y = TO_FRONT[target()]!;
-  const held = run(cube, y);
-  const spot = findPair(held, front, right);
-  const alg = pairAlg(spot)!;
-  const found = f2lCaseOf(spot);
-  if (alg.length) {
-    const moves = [...y, ...alg];
-    const aufFirst = alg[0]!.startsWith("U");
+  const known = f2lCaseOf(findPair(run(cube, TO_FRONT[k]!), front, right), k);
+  if (known) {
+    const { case: found, before, alg } = known;
+    const spot = findPair(cube, front, right);
+    const moves = [...before, ...alg];
     steps.push({
       phase: "f2l",
       title: `Pareja ${name}`,
       why: [
         `Buscá la esquina blanca, ${COLOR_NAME[front]} y ${COLOR_NAME[right]}: está ${where(spot.corner)}. La arista ${name} está ${where(spot.edge)}.`,
-        ...(y.length
-          ? [
-              `Girá el cubo con ${y[0]!} para tener su lugar adelante a la derecha.`,
-            ]
-          : []),
-        `${found?.group ?? ""}.${aufFirst ? ` El ${alg[0]!} del principio lo pone en posición.` : ""}`,
+        `${found.group}.${before.length ? ` El ${before[0]!} del principio lo pone en posición.` : ""}`,
         "Mientras lo hacés, no mires tus manos: ya buscá la pareja que sigue.",
       ],
       moves,
       start: cube,
-      ...(found && { case: found }),
+      case: found,
     });
     cube = run(cube, moves);
   }
-  // A turn of the whole cube costs more than a move: it hides what you were tracking.
+  // A turn of the back hides what you were tracking.
   const cost = steps
     .flatMap((s) => s.moves)
-    .reduce((n, m) => n + (m.startsWith("y") ? 1.5 : 1), 0);
+    .reduce((n, m) => n + (m[0] === "B" ? 2 : 1), 0);
   return { steps, end: cube, cost };
-}
-
-/** The same moves without turning the whole cube: after a `y` what was on the right is in front, so F is said R. */
-export function still(moves: readonly string[]): string[] {
-  const ring = ["F", "R", "B", "L"];
-  let k = 0;
-  return moves.flatMap((m) => {
-    if (m[0] === "y") {
-      k = (k + (m === "y" ? 1 : m === "y2" ? 2 : 3)) % 4;
-      return [];
-    }
-    const i = ring.indexOf(m[0]!);
-    return [i === -1 ? m : ring[(i + k) % 4]! + m.slice(1)];
-  });
 }
 
 export type NextPair = {
@@ -333,21 +402,7 @@ export function nextPair(
       null,
     );
   if (!best) return null;
-  let now = cube;
-  const steps = best.steps.map((step): Step => {
-    const start = now;
-    // A step may have brought the cube round: the next one is told from the side in front all the same.
-    const moves = still([...turnsBetween(cube, step.start), ...step.moves]);
-    now = run(now, moves);
-    return { ...step, start, moves };
-  });
-  return { colors: best.colors, steps };
-}
-
-/** The turn of the whole cube between two ways of holding it with the same side up. */
-function turnsBetween(a: Cube, b: Cube): readonly string[] {
-  const front = centerAt(b, "F");
-  return TO_FRONT.find((y) => centerAt(run(a, y), "F") === front)!;
+  return { colors: best.colors, steps: best.steps };
 }
 
 /* ---------- Last layer ---------- */

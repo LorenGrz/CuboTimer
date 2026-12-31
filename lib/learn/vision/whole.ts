@@ -70,6 +70,7 @@ const CROSS = STICKERS.flatMap((s, i) =>
     : [],
 );
 
+const ROUND = STICKERS.flatMap((s, i) => (s.f === "D" ? [] : [i]));
 const LOWER = STICKERS.flatMap((s, i) =>
   s.p[1] < 1 && s.n[1] === 0 ? [i] : [],
 );
@@ -208,6 +209,14 @@ export class WholeReader {
       good++;
     }
     return good;
+  }
+
+  /** How much of the top and the four sides was seen, from 0 to 1. */
+  get part(): number {
+    const seen = ROUND.filter(
+      (spot) => Math.max(...this.long.subarray(spot * 6, spot * 6 + 6)) > 1.5,
+    );
+    return seen.length / ROUND.length;
   }
 
   /** Whether a sticker of the two lower rows of a side was seen to be of another colour: the pairs are not done. */

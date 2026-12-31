@@ -34,6 +34,14 @@ const slotOf = (cube: Cube, [a, b]: readonly [Letter, Letter]) => {
   return { x: n[0] + m[0], z: n[2] + m[2] };
 };
 
+/** The pieces of the top with their yellow on a side: where they are and which way it looks. */
+const looks = (cube: Cube) =>
+  (["B", "R", "F", "L"] as const).flatMap((f) =>
+    topRow(f).flatMap((i) =>
+      letterAt(cube, i) === centerAt(cube, "U") ? [STICKERS[i]!] : [],
+    ),
+  );
+
 /** A case seen from above, with the top edge of the sides, as in the algorithm sheets. */
 export function Diagram({
   c,
@@ -45,7 +53,7 @@ export function Diagram({
   c: Case;
   /** The real cube, held as drawn, to draw it with its own colours. */
   cube?: Cube | undefined;
-  /** Where each piece of a PLL goes. */
+  /** Where each piece of a PLL goes, and where the yellow of each piece of an OLL looks. */
   arrows?: boolean;
   /** The pair an F2L case is about. */
   pair?: readonly [Letter, Letter] | undefined;
@@ -76,7 +84,8 @@ export function Diagram({
     />
   );
   const spot = (v: number) => 40 + v * CELL;
-  const moves = arrows && c.set === "pll" ? pllMoves(c, start) : [];
+  // Of the case and not of the cube: which turn of the top it ends with changes nothing of what to look for.
+  const moves = arrows && c.set === "pll" ? pllMoves(c, caseStart(c)) : [];
   return (
     <svg
       viewBox="0 0 100 100"
@@ -103,6 +112,23 @@ export function Diagram({
           strokeWidth={1.4}
         />
       )}
+      {(arrows && c.set === "oll" ? looks(start) : []).map(({ p, n }) => {
+        const [x, y] = [50 + p[0] * CELL, 50 + p[2] * CELL];
+        const [ux, uy] = [n[0], n[2]];
+        return (
+          <g key={`${p.join()}>${n.join()}`} fill={COLOR.U} stroke={COLOR.U}>
+            <path
+              d={`M${x - ux * 5} ${y - uy * 5}L${x + ux * 4} ${y + uy * 4}`}
+              strokeWidth={2.4}
+              strokeLinecap="round"
+            />
+            <path
+              stroke="none"
+              d={`M${x + ux * 9} ${y + uy * 9}L${x + ux * 3 - uy * 4} ${y + uy * 3 + ux * 4}L${x + ux * 3 + uy * 4} ${y + uy * 3 - ux * 4}Z`}
+            />
+          </g>
+        );
+      })}
       {moves.map(([a, b]) => {
         const [x1, y1] = [50 + a[0] * CELL, 50 + a[2] * CELL];
         const [x2, y2] = [50 + b[0] * CELL, 50 + b[2] * CELL];

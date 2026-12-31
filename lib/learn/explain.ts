@@ -96,6 +96,72 @@ export function caseName(c: Case): string {
   return `${g[0]!.toUpperCase()}${g.slice(1)} ${c.name}`;
 }
 
+const SHAPE: Record<string, string> = {
+  "Nada orientado": "Punto porque arriba hay un solo amarillo, el del centro.",
+  "Ninguna arista orientada":
+    "Punto porque el centro no tiene ninguna arista amarilla al lado, y con esquinas porque eso es lo único amarillo que lo acompaña.",
+  Cruz: "Cruz porque los amarillos de arriba son el centro y las cuatro aristas. Faltan las cuatro esquinas.",
+  "Solo dos aristas por orientar":
+    "Esquinas listas porque las cuatro ya están amarillas: solo faltan dos aristas.",
+  "Solo algunas esquinas por orientar":
+    "Cruz con esquinas porque ya está la cruz amarilla y además alguna esquina.",
+  "Patrón T":
+    "T porque los amarillos dibujan una T acostada: la línea del medio es el palo y un costado entero es el techo.",
+  "Patrón cuadrado":
+    "Cuadrado porque cuatro amarillos arman un cuadrado de 2x2 en un rincón.",
+  "Patrón d y b":
+    "d y b porque es un cuadrado de 2x2 con un amarillo más que asoma, como la panza y el palo de esas letras.",
+  "Patrón W":
+    "W porque los amarillos bajan en escalera de una esquina a la opuesta, como media W.",
+  "Patrón I": "I porque los amarillos son una sola línea recta de tres.",
+  "Patrón L chica":
+    "L chica porque son tres amarillos en L: el centro y dos aristas vecinas.",
+  "Patrón C": "C porque los cinco amarillos rodean un hueco, como una C.",
+  "Patrón Z grande":
+    "Z grande porque es la línea del medio con una esquina en cada punta, una para cada lado: usa todo el ancho.",
+  "Patrón z chica":
+    "z chica porque son cuatro amarillos en zigzag: dos, y al lado otros dos corridos un lugar. La Z grande tiene cinco.",
+  "Patrón L grande":
+    "L grande porque es la línea de tres con una esquina en la punta.",
+  "Patrón cometa":
+    "Cometa porque un cuadrado de 2x2 es la cabeza y la esquina suelta de enfrente es la cola.",
+  "Patrón pez":
+    "Pez porque la L del centro es el cuerpo y la esquina suelta del otro lado es la cola.",
+  "Patrón Y":
+    "Y porque dos esquinas son los brazos, y el centro con sus aristas el tallo.",
+};
+
+const PLL_SHAPE: Record<string, string> = {
+  U: "U porque tres aristas pasan una al lugar de la otra dando la vuelta, y el cuarto costado queda quieto, como el fondo de la U.",
+  H: "H porque cada arista se cambia con la de enfrente: las flechas van derecho de lado a lado.",
+  Z: "Z porque cada arista se cambia con la de al lado: las dos flechas van en diagonal, como en una Z.",
+  A: "A porque tres esquinas rotan en triángulo, como la punta de una A. Las aristas no se mueven.",
+  E: "E porque las esquinas se cambian de a dos: las flechas son líneas paralelas, como los brazos de una E.",
+  T: "T porque la flecha que cruza el medio y la del costado forman una T.",
+  F: "F porque se cambian dos esquinas de un costado y dos aristas enfrentadas, y un costado entero queda armado, como el palo de la F.",
+  J: "J porque lo que se mueve está todo junto: dos esquinas y dos aristas vecinas, como el gancho de una J.",
+  R: "R porque, como en la J, se cambian dos esquinas y dos aristas vecinas, pero separadas entre sí.",
+  V: "V porque se cambian dos esquinas en diagonal y dos aristas vecinas: las flechas se abren como una V.",
+  Y: "Y porque una diagonal larga cambia dos esquinas y una corta, dos aristas vecinas.",
+  N: "N porque la diagonal entre esquinas y la línea recta entre aristas son como los trazos de una N.",
+  G: "G porque se mueven seis piezas a la vez: tres esquinas y tres aristas, cada grupo en ronda.",
+};
+
+/** Why a case has the name it has, and what its number is. */
+export function whyName(c: Case): string {
+  if (c.set === "f2l") return "";
+  const like = LAST_LAYER.filter(
+    (o) =>
+      o.set === c.set &&
+      (c.set === "oll" ? o.group === c.group : o.name === c.name),
+  );
+  const shape = (c.set === "oll" ? SHAPE[c.group] : PLL_SHAPE[c.name]) ?? "";
+  if (like.length === 1) return `Se llama ${shape}`;
+  return c.set === "oll"
+    ? `Se llama ${shape} El ${c.name} es solo su número en la lista: hay ${like.length} con esa forma y se distinguen por los costados.`
+    : `Se llama ${shape} Hay ${like.length} parecidas: el número solo las distingue.`;
+}
+
 const SIDES = ["B", "R", "F", "L"] as const;
 /** The three top stickers of a side, left to right (B, F) or back to front (R, L) seen from above. */
 export const topRow = (f: (typeof SIDES)[number]): number[] =>
@@ -143,7 +209,12 @@ export function recognize(c: Case, start: Cube): string {
         : edges[0] === edges[2]
           ? "una línea"
           : "una L";
-  return `De la cruz amarilla, ${shape}. Esquinas amarillas arriba: ${corners}. Los amarillos de los costados terminan de decir cuál es.`;
+  const yellow = centerAt(start, "U");
+  const beside = (["F", "R", "B", "L"] as const).flatMap((f) => {
+    const many = topRow(f).filter((i) => letterAt(start, i) === yellow).length;
+    return many ? [`${many} ${SIDE_NAME[f].toLowerCase()}`] : [];
+  });
+  return `De la cruz amarilla, ${shape}; esquinas amarillas arriba: ${corners}. Amarillos en los costados: ${beside.join(", ")}.`;
 }
 
 type Top = readonly [from: Vec, to: Vec];
