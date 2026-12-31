@@ -3,12 +3,16 @@ import { run, SOLVED, type Cube, type Letter, type Vec } from "../cube";
 import { facesOf, settle } from "../facelets";
 import { Eye } from "./eye";
 import type { Pose } from "./pose";
-import { render } from "./scene";
+import { render, RGB } from "./scene";
 
 const SHIRT: Vec = [205, 205, 200];
 
 /** What the camera sees of a cube held still in front of somebody in white. */
-function camera(cube: Cube, pose: Partial<Pose> = {}) {
+function camera(
+  cube: Cube,
+  pose: Partial<Pose> = {},
+  shades: Partial<Record<Letter, Vec>> = {},
+) {
   let seed = 7;
   const random = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -21,6 +25,7 @@ function camera(cube: Cube, pose: Partial<Pose> = {}) {
       stickerless: true,
       noise: 5,
       behind: SHIRT,
+      palette: { ...RGB, ...shades },
       // A thumb over a corner is one more sticker to wait for.
       hands: false,
       pose: {
@@ -85,6 +90,16 @@ describe("the white side", () => {
     const eye = new Eye("facing", 320, 240);
     watch(eye, SOLVED);
     expect(eye.sides.has("D")).toBe(false);
+  });
+});
+
+describe("an orange side", () => {
+  it("should not be taken for skin when the light is low", () => {
+    const eye = new Eye("facing", 320, 240);
+    // Orange in front, in the shade of a room.
+    const img = camera(run(SOLVED, "y'"), {}, { L: [176, 103, 59] });
+    for (let i = 0; i < 12; i++) eye.read(img);
+    expect(eye.sides.get("L")).toEqual(Array<Letter>(9).fill("L"));
   });
 });
 
