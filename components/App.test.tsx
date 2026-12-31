@@ -287,15 +287,11 @@ describe("App", () => {
     expect(scrambleText()).not.toBe(before);
   });
 
-  it("should open the notation guide when the book icon is tapped", async () => {
+  it("should go to the learning section from the book icon", async () => {
     await show();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Cómo leer el scramble" }),
-    );
-    const sheet = within(screen.getByRole("dialog", { name: "Notación" }));
     expect(
-      sheet.getByRole("img", { name: "El cubo después de R'" }),
-    ).toBeTruthy();
+      screen.getByRole("link", { name: "Aprender" }).getAttribute("href"),
+    ).toMatch(/\/aprender\/?$/);
   });
 
   it("should turn the countdown orange at 8 s and red at 12 s when inspecting", async () => {

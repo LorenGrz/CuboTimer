@@ -22,6 +22,7 @@ import { Cube3D } from "./Cube3D";
 import { Diagram, edgeOf } from "./Diagram";
 import { Flat } from "./Flat";
 import { Moves } from "./Moves";
+import { Notation } from "./Notation";
 import { goTo } from "./useHash";
 
 type Props = {
@@ -58,33 +59,47 @@ const SETS = [
   goal: string;
 }[];
 
-/** Every case of the four phases: the same ones, with the same moves, that come up in a guided solve. */
-export function Study({
-  set: asked,
-  id,
-  side,
-  ...props
-}: Props & {
+/** What the letters mean goes before the phases. */
+const TOPICS = [{ value: "notacion", label: "Notación" }, ...SETS] as const;
+
+type Asked = {
   /** What the address asks for: a phase, one of its cases and the side it is done on. */
   set: string | undefined;
   id: string | undefined;
   side: string | undefined;
-}) {
+};
+
+/** How to read the moves, and every case of the four phases: the same ones that come up in a guided solve. */
+export function Study({ set, ...props }: Props & Asked) {
+  const phase = SETS.find((s) => s.value === set) ?? SETS[0];
+  const reading = set === "notacion";
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="w-full max-w-2xl">
+        <Segmented
+          label="Tema"
+          value={reading ? set : phase.value}
+          onChange={(v) => goTo("estudiar", v)}
+          options={TOPICS}
+        />
+      </div>
+      {reading ? <Notation /> : <PhaseCases now={phase} {...props} />}
+    </div>
+  );
+}
+
+function PhaseCases({
+  now,
+  id,
+  side,
+  ...props
+}: Props & Omit<Asked, "set"> & { now: (typeof SETS)[number] }) {
   const { learn, onLearn } = props;
-  const now = SETS.find((s) => s.value === asked) ?? SETS[0];
   const list = allCases().filter((c) => c.set === now.value);
   const done = list.filter((c) => known(learn.cards[c.id])).length;
   const all = done === list.length;
   return (
-    <div className="flex flex-col gap-6">
-      <div className="w-full max-w-xl">
-        <Segmented
-          label="Fase"
-          value={now.value}
-          onChange={(set) => goTo("estudiar", set)}
-          options={SETS}
-        />
-      </div>
+    <>
       <p className="max-w-[68ch] text-lg leading-relaxed">{now.goal}</p>
       <div className="flex flex-wrap items-center gap-3">
         <p className="mr-auto text-apagado">
@@ -120,7 +135,7 @@ export function Study({
         }
         {...props}
       />
-    </div>
+    </>
   );
 }
 
